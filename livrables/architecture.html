@@ -23,6 +23,7 @@
   .saut { page-break-before: always; }
   @page paysage { size: A4 landscape; margin: 10mm 12mm; }
   .paysage { page: paysage; }
+  .interface { font-size: 9pt; color: #333; margin: 2px 0 10px; }
   .paysage .figure svg { max-height: 155mm; }
   table.long { page-break-inside: auto; font-size: 9pt; }
   table.long tr { page-break-inside: avoid; }
@@ -44,15 +45,100 @@
 </ul>
 
 <h2>2. Architecture du système</h2>
-<p>Comme dans l'exemple du §7.1 du sujet, l'architecture est présentée à deux niveaux : d'abord le FPGA vu comme une boîte noire (bilan des entrées-sorties), puis l'architecture organique (sous-systèmes implémentés et leurs interconnexions). Les noms des blocs et des signaux sont ceux du code VHDL.</p>
+<p>Comme dans l'exemple du §7.1 du sujet, l'architecture est présentée à deux niveaux : d'abord le FPGA vu comme une boîte noire (bilan des entrées-sorties), puis l'architecture organique (sous-systèmes implémentés et leurs interconnexions). Chaque vue est donnée deux fois : une vue macro pour comprendre le système d'un coup d'œil, puis une vue détaillée (types VHDL, largeurs en bits, protocoles) pour vérifier chaque liaison. Les noms des blocs et des signaux sont ceux du code VHDL.</p>
 <div class="paysage">
-<h3>2.1 Architecture générale</h3>
+<h3>2.1 Architecture générale : vue macro</h3>
 <div class="figure">
-<svg viewBox="0 0 1500 770" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="16">
+<svg viewBox="0 0 1500 640" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="17">
   <defs>
     <marker id="ga" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
     <marker id="gb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2f6fd0"/></marker>
     <marker id="gr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d0312d"/></marker>
+  </defs>
+  <!-- FPGA, boîte noire -->
+  <rect x="520" y="50" width="460" height="500" fill="#eaf1fb" stroke="#7a9cc6" stroke-dasharray="6 4"/>
+  <text x="750" y="88" text-anchor="middle" font-size="26" font-weight="bold" fill="#2f5b94">FPGA</text>
+  <rect x="560" y="105" width="380" height="410" fill="#f7faff" stroke="#333"/>
+  <text x="750" y="285" text-anchor="middle" font-size="20">Architecture robot SUMO</text>
+  <text x="750" y="312" text-anchor="middle" font-size="16" fill="#555">combat + suivi de ligne</text>
+  <text x="750" y="338" text-anchor="middle" font-size="14" fill="#555">(robot_sumo_top, DE0-Nano)</text>
+  <!-- Capteurs de sol et ADC -->
+  <text x="30" y="80" fill="#2f6fd0">Capteurs de sol (×5)</text>
+  <rect x="60" y="92" width="34" height="196" fill="#dde8f7" stroke="#2f6fd0"/>
+  <g fill="#2f6fd0"><rect x="66" y="100" width="22" height="22"/><rect x="66" y="138" width="22" height="22"/><rect x="66" y="176" width="22" height="22"/><rect x="66" y="214" width="22" height="22"/><rect x="66" y="252" width="22" height="22"/></g>
+  <g stroke="#2f6fd0" fill="none" marker-end="url(#gb)">
+    <path d="M94,111 L268,170"/><path d="M94,149 L268,180"/><path d="M94,187 L268,190"/><path d="M94,225 L268,200"/><path d="M94,263 L268,210"/>
+  </g>
+  <rect x="270" y="150" width="90" height="80" fill="#fff" stroke="#333"/>
+  <text x="315" y="187" text-anchor="middle" font-weight="bold">ADC</text>
+  <text x="315" y="207" text-anchor="middle" font-size="15">ADC128S022</text>
+  <rect x="62" y="335" width="30" height="50" rx="4" fill="#fff" stroke="#333" stroke-width="2"/>
+  <rect x="70" y="328" width="14" height="7" fill="#333"/>
+  <text x="77" y="358" text-anchor="middle" font-weight="bold">+</text>
+  <text x="77" y="378" text-anchor="middle" font-weight="bold">-</text>
+  <text x="30" y="406">Tension piles</text>
+  <path d="M92,345 L300,232" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <path d="M362,200 L558,200" stroke="#d0312d" stroke-width="2" fill="none" marker-start="url(#gr)" marker-end="url(#gr)"/>
+  <text x="450" y="188" text-anchor="middle" fill="#d0312d">Bus SPI</text>
+  <path d="M455,210 L465,192" stroke="#d0312d"/><text x="470" y="222" font-size="15" fill="#d0312d">4</text>
+  <!-- Capteurs IR adversaire -->
+  <text x="30" y="440">Capteurs IR adversaire (×2)</text>
+  <circle cx="75" cy="458" r="9" fill="#555"/><circle cx="105" cy="458" r="9" fill="#555"/>
+  <path d="M118,458 L558,458" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <text x="300" y="450" font-size="16">ir_gauche_b, ir_droit_b</text>
+  <path d="M480,466 L490,450" stroke="#333"/><text x="494" y="474" font-size="15">2</text>
+  <!-- PC -->
+  <rect x="30" y="490" width="235" height="64" fill="#fff" stroke="#333"/>
+  <text x="147" y="516" text-anchor="middle" font-weight="bold">PC (PuTTY)</text>
+  <text x="147" y="537" text-anchor="middle" font-size="15">via module USB/série FT232RL</text>
+  <path d="M265,500 L558,500" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <text x="300" y="494" font-size="16">uart_rx (9600 bauds)</text>
+  <path d="M558,540 L267,540" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <text x="300" y="534" font-size="16">uart_tx (« Robot PRET ! »)</text>
+  <!-- Horloge, reset, boutons -->
+  <g stroke="#333" fill="none" marker-end="url(#ga)">
+    <path d="M605,600 L605,518"/><path d="M750,600 L750,518"/><path d="M895,600 L895,518"/>
+  </g>
+  <text x="605" y="622" text-anchor="middle" font-size="16">clock_50 (50 MHz)</text>
+  <text x="750" y="622" text-anchor="middle" font-size="16">BP1 (reset)</text>
+  <text x="895" y="622" text-anchor="middle" font-size="16">KEY0 / KEY1</text>
+  <!-- Moteurs -->
+  <path d="M940,140 L1178,140" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <text x="960" y="133" font-size="16">pwm (mot_gauche_en)</text>
+  <path d="M940,175 L1178,175" stroke="#d0312d" fill="none" marker-end="url(#gr)"/>
+  <text x="960" y="168" font-size="16" fill="#d0312d">dir (mot_gauche_dir)</text>
+  <rect x="1180" y="120" width="100" height="70" fill="#fff" stroke="#333"/>
+  <text x="1230" y="150" text-anchor="middle">Pont</text><text x="1230" y="170" text-anchor="middle">en H</text>
+  <path d="M1280,155 L1318,155" stroke="#333"/>
+  <circle cx="1350" cy="155" r="32" fill="#6ab04c"/><text x="1350" y="161" text-anchor="middle" fill="#fff" font-weight="bold">M</text>
+  <path d="M940,262 L1178,262" stroke="#d0312d" fill="none" marker-end="url(#gr)"/>
+  <text x="960" y="255" font-size="16" fill="#d0312d">dir (mot_droit_dir)</text>
+  <path d="M940,292 L1178,292" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <text x="960" y="285" font-size="16">pwm (mot_droit_en)</text>
+  <rect x="1180" y="242" width="100" height="70" fill="#fff" stroke="#333"/>
+  <text x="1230" y="272" text-anchor="middle">Pont</text><text x="1230" y="292" text-anchor="middle">en H</text>
+  <path d="M1280,277 L1318,277" stroke="#333"/>
+  <circle cx="1350" cy="277" r="32" fill="#6ab04c"/><text x="1350" y="283" text-anchor="middle" fill="#fff" font-weight="bold">M</text>
+  <text x="1230" y="110" text-anchor="middle" font-size="15" fill="#555">L293D</text>
+  <!-- LED -->
+  <path d="M940,410 L1178,410" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <text x="960" y="403" font-size="16">led[7..0]</text>
+  <path d="M1060,418 L1070,402" stroke="#333"/><text x="1074" y="426" font-size="15">8</text>
+  <rect x="1180" y="380" width="160" height="60" fill="#fff" stroke="#333"/>
+  <text x="1260" y="406" text-anchor="middle">8 LED</text><text x="1260" y="426" text-anchor="middle" font-size="15">batterie, mode, capteurs</text>
+</svg>
+</div>
+<div class="legende">Figure 1a : architecture générale, vue macro : le FPGA vu comme une boîte noire, bilan des entrées-sorties. Un trait barré marqué n est un bus de n fils.</div>
+</div>
+
+<div class="paysage">
+<h3>2.1 bis Architecture générale : vue détaillée</h3>
+<div class="figure">
+<svg viewBox="0 0 1500 770" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="16">
+  <defs>
+    <marker id="gad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+    <marker id="gbd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2f6fd0"/></marker>
+    <marker id="grd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d0312d"/></marker>
   </defs>
   <!-- FPGA, boîte noire -->
   <rect x="520" y="50" width="460" height="590" fill="#eaf1fb" stroke="#7a9cc6" stroke-dasharray="6 4"/>
@@ -73,7 +159,7 @@
   <text x="30" y="80" fill="#2f6fd0">Capteurs de sol (×5)</text>
   <rect x="60" y="92" width="34" height="196" fill="#dde8f7" stroke="#2f6fd0"/>
   <g fill="#2f6fd0"><rect x="66" y="100" width="22" height="22"/><rect x="66" y="138" width="22" height="22"/><rect x="66" y="176" width="22" height="22"/><rect x="66" y="214" width="22" height="22"/><rect x="66" y="252" width="22" height="22"/></g>
-  <g stroke="#2f6fd0" fill="none" marker-end="url(#gb)">
+  <g stroke="#2f6fd0" fill="none" marker-end="url(#gbd)">
     <path d="M94,111 L268,165"/><path d="M94,149 L268,177"/><path d="M94,187 L268,189"/><path d="M94,225 L268,201"/><path d="M94,263 L268,213"/>
   </g>
   <text x="104" y="300" font-size="13" fill="#2f6fd0">5 tensions analogiques</text>
@@ -91,15 +177,15 @@
   <rect x="150" y="345" width="96" height="42" fill="#fff" stroke="#333"/>
   <text x="198" y="363" text-anchor="middle" font-size="12.5">diode D1</text>
   <text x="198" y="379" text-anchor="middle" font-size="12.5">+ pont ÷ 3</text>
-  <path d="M92,366 L148,366" stroke="#333" fill="none" marker-end="url(#ga)"/>
-  <path d="M246,358 L295,252" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <path d="M92,366 L148,366" stroke="#333" fill="none" marker-end="url(#gad)"/>
+  <path d="M246,358 L295,252" stroke="#333" fill="none" marker-end="url(#gad)"/>
   <text x="256" y="392" font-size="12.5">CH0 = (Vbat − 0,7 V) / 3</text>
   <!-- Bus SPI : 4 fils détaillés -->
   <g stroke="#d0312d" fill="none" stroke-width="1.6">
-    <path d="M558,160 L362,160" marker-end="url(#gr)"/>
-    <path d="M558,180 L362,180" marker-end="url(#gr)"/>
-    <path d="M558,200 L362,200" marker-end="url(#gr)"/>
-    <path d="M362,220 L558,220" marker-end="url(#gr)"/>
+    <path d="M558,160 L362,160" marker-end="url(#grd)"/>
+    <path d="M558,180 L362,180" marker-end="url(#grd)"/>
+    <path d="M558,200 L362,200" marker-end="url(#grd)"/>
+    <path d="M362,220 L558,220" marker-end="url(#grd)"/>
   </g>
   <g font-size="13" fill="#d0312d">
     <text x="372" y="155">adc_cs_n</text>
@@ -118,7 +204,7 @@
   <!-- Capteurs IR adversaire -->
   <text x="30" y="452">Capteurs IR adversaire (×2)</text>
   <circle cx="75" cy="472" r="9" fill="#555"/><circle cx="105" cy="472" r="9" fill="#555"/>
-  <path d="M118,472 L558,472" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <path d="M118,472 L558,472" stroke="#333" fill="none" marker-end="url(#gad)"/>
   <text x="250" y="464" font-size="15">ir_gauche_b, ir_droit_b</text>
   <path d="M480,480 L490,464" stroke="#333"/><text x="494" y="490" font-size="14">2</text>
   <text x="250" y="490" font-size="12.5" fill="#555">tout ou rien, actif à 0 (0 = obstacle)</text>
@@ -127,14 +213,14 @@
   <text x="130" y="548" text-anchor="middle" font-weight="bold">PC (PuTTY)</text>
   <text x="130" y="568" text-anchor="middle" font-size="13">via module USB/série</text>
   <text x="130" y="584" text-anchor="middle" font-size="13">FT232RL</text>
-  <path d="M230,535 L558,535" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <path d="M230,535 L558,535" stroke="#333" fill="none" marker-end="url(#gad)"/>
   <text x="245" y="528" font-size="15">uart_rx : octets ASCII 'c' = x63, 's' = x73</text>
-  <path d="M558,580 L232,580" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <path d="M558,580 L232,580" stroke="#333" fill="none" marker-end="url(#gad)"/>
   <text x="245" y="573" font-size="15">uart_tx : « Robot PRET !\n\r » (14 octets)</text>
   <text x="30" y="614" font-size="12.5" fill="#555">Série 9600 bauds 8N1 : 1 start, 8 données (LSB en tête), 1 stop ;</text>
   <text x="30" y="630" font-size="12.5" fill="#555">104 µs par bit, 1,04 ms par octet, ligne au repos à '1'.</text>
   <!-- Horloge, reset, boutons -->
-  <g stroke="#333" fill="none" marker-end="url(#ga)">
+  <g stroke="#333" fill="none" marker-end="url(#gad)">
     <path d="M605,700 L605,608"/><path d="M750,700 L750,608"/><path d="M895,700 L895,608"/>
   </g>
   <path d="M889,660 L901,648" stroke="#333"/><text x="905" y="664" font-size="14">2</text>
@@ -150,20 +236,20 @@
     <text x="895" y="756">actifs à 0</text>
   </g>
   <!-- Moteurs -->
-  <path d="M940,140 L1178,140" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <path d="M940,140 L1178,140" stroke="#333" fill="none" marker-end="url(#gad)"/>
   <text x="990" y="133" font-size="15">mot_gauche_en</text>
   <text x="1108" y="133" font-size="12.5" fill="#555">PWM 5 kHz</text>
-  <path d="M940,175 L1178,175" stroke="#d0312d" fill="none" marker-end="url(#gr)"/>
+  <path d="M940,175 L1178,175" stroke="#d0312d" fill="none" marker-end="url(#grd)"/>
   <text x="990" y="168" font-size="15" fill="#d0312d">mot_gauche_dir</text>
   <text x="1108" y="168" font-size="12.5" fill="#555">niveau = sens</text>
   <rect x="1180" y="120" width="100" height="70" fill="#fff" stroke="#333"/>
   <text x="1230" y="150" text-anchor="middle">Pont</text><text x="1230" y="170" text-anchor="middle">en H</text>
   <path d="M1280,155 L1318,155" stroke="#333"/>
   <circle cx="1350" cy="155" r="32" fill="#6ab04c"/><text x="1350" y="161" text-anchor="middle" fill="#fff" font-weight="bold">M</text>
-  <path d="M940,262 L1178,262" stroke="#d0312d" fill="none" marker-end="url(#gr)"/>
+  <path d="M940,262 L1178,262" stroke="#d0312d" fill="none" marker-end="url(#grd)"/>
   <text x="990" y="255" font-size="15" fill="#d0312d">mot_droit_dir</text>
   <text x="1108" y="255" font-size="12.5" fill="#555">niveau = sens</text>
-  <path d="M940,292 L1178,292" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <path d="M940,292 L1178,292" stroke="#333" fill="none" marker-end="url(#gad)"/>
   <text x="990" y="285" font-size="15">mot_droit_en</text>
   <text x="1108" y="285" font-size="12.5" fill="#555">PWM 5 kHz</text>
   <rect x="1180" y="242" width="100" height="70" fill="#fff" stroke="#333"/>
@@ -177,7 +263,7 @@
     <text x="1180" y="364">_dir : entrées IN du L293D, '1' ou '0' = sens</text>
   </g>
   <!-- LED -->
-  <path d="M940,430 L1178,430" stroke="#333" fill="none" marker-end="url(#ga)"/>
+  <path d="M940,430 L1178,430" stroke="#333" fill="none" marker-end="url(#gad)"/>
   <text x="990" y="423" font-size="15">led(7 downto 0)</text>
   <path d="M1110,438 L1120,422" stroke="#333"/><text x="1124" y="446" font-size="14">8</text>
   <rect x="1180" y="395" width="250" height="92" fill="#fff" stroke="#333"/>
@@ -195,13 +281,13 @@
   </g>
 </svg>
 </div>
-<div class="legende">Figure 1 : architecture générale, le FPGA vu comme une boîte noire : bilan des entrées-sorties. Un trait barré marqué n est un bus de n fils.</div>
+<div class="legende">Figure 1b : architecture générale, vue détaillée : nom, sens, largeur, niveau actif, codage et protocole de chaque signal échangé avec l'extérieur.</div>
 </div>
 
 <div class="paysage">
-<h3>2.2 Architecture organique</h3>
+<h3>2.2 Architecture organique : vue macro</h3>
 <div class="figure">
-<svg viewBox="0 0 1620 930" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
+<svg viewBox="0 0 1620 905" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
   <defs>
     <marker id="oa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
     <marker id="ob" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2f6fd0"/></marker>
@@ -292,10 +378,8 @@
   <rect x="150" y="170" width="70" height="60" fill="#fff" stroke="#333"/>
   <text x="185" y="197" text-anchor="middle" font-weight="bold" font-size="13">ADC</text>
   <text x="185" y="215" text-anchor="middle" font-size="9.5">ADC128S022</text>
-  <text x="150" y="248" font-size="9.5" fill="#d0312d">adc_cs_n, adc_sclk,</text>
-  <text x="150" y="260" font-size="9.5" fill="#d0312d">adc_saddr : sorties</text>
-  <text x="150" y="272" font-size="9.5" fill="#d0312d">adc_sdat : entrée</text>
-  <text x="150" y="284" font-size="9.5" fill="#555">SCLK 3,125 MHz</text>
+  <text x="152" y="250" font-size="9.5" fill="#d0312d">adc_cs_n, adc_sclk,</text>
+  <text x="152" y="262" font-size="9.5" fill="#d0312d">adc_saddr, adc_sdat</text>
   <rect x="40" y="285" width="24" height="40" rx="3" fill="#fff" stroke="#333" stroke-width="1.6"/>
   <rect x="47" y="280" width="10" height="5" fill="#333"/>
   <text x="52" y="304" text-anchor="middle" font-weight="bold">+</text>
@@ -342,42 +426,18 @@
     <path d="M420,240 L518,240"/><path d="M420,270 L518,270"/><path d="M420,300 L518,300"/>
   </g>
   <g font-size="10.5" fill="#2f6fd0">
-    <text x="426" y="145">CH0 batterie (12)</text><text x="426" y="175">CH1 centre g. (12)</text><text x="426" y="205">CH2 centre (12)</text>
-    <text x="426" y="235">CH3 centre d. (12)</text><text x="426" y="265">CH4 gauche (12)</text><text x="426" y="295">CH5 droit (12)</text>
-  </g>
-  <text x="426" y="124" font-size="9.5" fill="#555">6 × std_logic_vector(11 downto 0)</text>
-  <g font-size="9.5" fill="#b8860b" text-anchor="middle">
-    <text x="600" y="150">6 registres de 12 bits :</text><text x="600" y="162">passage 50 MHz → 500 kHz</text>
-  </g>
-  <g font-size="9.5" fill="#555" text-anchor="middle">
-    <text x="600" y="295">noir si code &gt; SEUIL_NOIR_G (2048)</text>
-    <text x="600" y="308">bordure maintenue 300 ms</text>
-  </g>
-  <text x="355" y="274" text-anchor="middle" font-size="10.5" fill="#555">SCLK = 50 MHz / 16</text>
-  <g font-size="10" fill="#555" text-anchor="middle">
-    <text x="860" y="236">codage one-hot : 6 bascules</text>
-    <text x="860" y="376">codage one-hot : 6 bascules</text>
+    <text x="426" y="145">CH0 batterie</text><text x="426" y="175">CH1 centre g.</text><text x="426" y="205">CH2 centre</text>
+    <text x="426" y="235">CH3 centre d.</text><text x="426" y="265">CH4 gauche</text><text x="426" y="295">CH5 droit</text>
   </g>
   <path d="M680,150 L778,150" stroke="#333" fill="none" marker-end="url(#oa)"/>
-  <text x="688" y="144" font-size="11">adversaire (1)</text>
+  <text x="688" y="144" font-size="11">adversaire</text>
   <path d="M680,180 L778,180" stroke="#333" fill="none" marker-end="url(#oa)"/>
-  <text x="688" y="174" font-size="11">bordure (1)</text>
+  <text x="688" y="174" font-size="11">bordure</text>
   <path d="M680,300 L778,300" stroke="#2f6fd0" fill="none" marker-end="url(#ob)"/>
   <text x="688" y="294" font-size="11" fill="#2f6fd0">sol_noir</text>
   <path d="M752,306 L760,294" stroke="#2f6fd0"/><text x="763" y="315" font-size="10" fill="#2f6fd0">5</text>
-  <text x="684" y="326" font-size="8.5" fill="#2f6fd0">b4 gauche … b0 droit</text>
   <path d="M600,330 L600,398" stroke="#333" fill="none" marker-end="url(#oa)"/>
-  <text x="594" y="360" font-size="10.5" text-anchor="end">code_batterie</text>
-  <text x="594" y="373" font-size="10" fill="#555" text-anchor="end">unsigned(11 downto 0)</text>
-  <!-- Format des commandes moteurs -->
-  <g font-size="10" fill="#555">
-    <text x="780" y="408" font-weight="bold" fill="#d0312d">commandes d'une machine à états (16 bits) :</text>
-    <text x="780" y="421">avance_gauche, avance_droite : 2 × std_logic</text>
-    <text x="780" y="434">('1' = la roue avance) ;</text>
-    <text x="780" y="447">vitesse_gauche, vitesse_droite :</text>
-    <text x="780" y="460">2 × unsigned(6 downto 0), en % (0 à 100),</text>
-    <text x="780" y="473">7 bits car 100 &lt; 2⁷ = 128</text>
-  </g>
+  <text x="593" y="368" font-size="11" text-anchor="end">code_batterie (12)</text>
 
   <path d="M940,190 L998,190" stroke="#d0312d" stroke-width="1.6" fill="none" marker-end="url(#or)"/>
   <text x="944" y="183" font-size="10">commandes</text>
@@ -389,31 +449,22 @@
   <path d="M1070,160 L1148,160" stroke="#d0312d" fill="none" marker-end="url(#or)"/>
   <text x="1076" y="154" font-size="10.5" fill="#d0312d">vitesse_g (7)</text>
   <path d="M1070,285 L1148,285" stroke="#d0312d" fill="none" marker-end="url(#or)"/>
-  <text x="1076" y="281" font-size="10" fill="#d0312d">avance_g, _d (2)</text>
+  <text x="1076" y="281" font-size="10" fill="#d0312d">avance_g/d</text>
   <path d="M1070,410 L1148,410" stroke="#d0312d" fill="none" marker-end="url(#or)"/>
   <text x="1076" y="404" font-size="10.5" fill="#d0312d">vitesse_d (7)</text>
 
   <!-- Sorties vers les ponts en H et les LED -->
   <path d="M1270,160 L1398,160" stroke="#333" fill="none" marker-end="url(#oa)"/>
   <text x="1280" y="154" font-size="11">mot_gauche_en</text>
-  <text x="1280" y="173" font-size="9.5" fill="#555">PWM 5 kHz (200 µs)</text>
   <path d="M1270,230 L1398,230" stroke="#d0312d" fill="none" marker-end="url(#or)"/>
   <text x="1280" y="224" font-size="11" fill="#d0312d">mot_gauche_dir</text>
-  <text x="1280" y="243" font-size="9.5" fill="#555">niveau = sens</text>
   <path d="M1270,290 L1398,290" stroke="#333" fill="none" marker-end="url(#oa)"/>
-  <text x="1280" y="284" font-size="11">led(7 downto 0)</text>
+  <text x="1280" y="284" font-size="11">led[7..0]</text>
   <path d="M1350,296 L1358,284" stroke="#333"/><text x="1361" y="305" font-size="10">8</text>
   <path d="M1270,340 L1398,340" stroke="#d0312d" fill="none" marker-end="url(#or)"/>
   <text x="1280" y="334" font-size="11" fill="#d0312d">mot_droit_dir</text>
-  <text x="1280" y="353" font-size="9.5" fill="#555">niveau = sens</text>
   <path d="M1270,410 L1398,410" stroke="#333" fill="none" marker-end="url(#oa)"/>
   <text x="1280" y="404" font-size="11">mot_droit_en</text>
-  <text x="1280" y="423" font-size="9.5" fill="#555">PWM 5 kHz (200 µs)</text>
-  <g font-size="9.5" fill="#555">
-    <text x="1400" y="452">led(7) batterie, led(6..5) mode :</text>
-    <text x="1400" y="465">00 attente, 01 combat, 10 suiveur ;</text>
-    <text x="1400" y="478">led(4..0) = sol_noir</text>
-  </g>
 
   <text x="1445" y="132" text-anchor="middle" font-size="11" fill="#555">L293D</text>
   <rect x="1400" y="140" width="90" height="110" fill="#fff" stroke="#333"/>
@@ -468,13 +519,313 @@
   <!-- ===== Bande 2 : liaison série et choix du mode ===== -->
   <path d="M420,542 L518,542" stroke="#333" fill="none" marker-end="url(#oa)"/>
   <text x="426" y="536" font-size="10.5">rx_dv, rx_octet (8)</text>
-  <text x="426" y="556" font-size="9" fill="#555">rx_dv : 1 cycle</text>
-  <text x="426" y="567" font-size="9" fill="#555">par octet reçu</text>
   <path d="M518,645 L422,645" stroke="#333" fill="none" marker-end="url(#oa)"/>
   <text x="428" y="639" font-size="10.5">tx_dv, tx_octet (8)</text>
   <path d="M422,668 L518,668" stroke="#333" fill="none" marker-end="url(#oa)"/>
-  <text x="428" y="662" font-size="10.5">tx_actif (1)</text>
+  <text x="428" y="662" font-size="10.5">tx_actif</text>
   <path d="M355,680 L355,703" stroke="#333" fill="none" marker-end="url(#oa)"/>
+  <text x="361" y="696" font-size="10.5">tx_serie</text>
+
+  <!-- ===== Bande 3 : horloge et reset ===== -->
+  <path d="M420,790 L518,790" stroke="#b8860b" stroke-width="1.8" fill="none" marker-end="url(#og)"/>
+  <text x="430" y="783" font-size="11" font-weight="bold" fill="#b8860b">rst_b</text>
+  <path d="M680,790 L730,790" stroke="#b8860b" stroke-width="1.8" fill="none" marker-end="url(#og)"/>
+  <text x="738" y="794" font-size="12" font-weight="bold" fill="#b8860b">Clk_500KHz</text>
+  <text x="738" y="810" font-size="11" fill="#b8860b">horloge des blocs du domaine 500 kHz</text>
+  <text x="430" y="806" font-size="10" fill="#b8860b">(et tous les blocs)</text>
+
+  <!-- ===== Légende ===== -->
+  <g font-size="12">
+    <rect x="260" y="868" width="14" height="14" fill="#fff3dc" stroke="#b07a00"/><text x="280" y="880">unité de contrôle (machines à états)</text>
+    <rect x="525" y="868" width="14" height="14" fill="#eef5ec" stroke="#333"/><text x="545" y="880">domaine 50 MHz</text>
+    <path d="M665,875 L700,875" stroke="#2f6fd0" stroke-width="2"/><text x="706" y="880">mesures des capteurs</text>
+    <path d="M860,875 L895,875" stroke="#d0312d" stroke-width="2"/><text x="901" y="880">commandes moteurs, bus SPI, batt_vide</text>
+    <path d="M1140,875 L1175,875" stroke="#b8860b" stroke-width="2"/><text x="1181" y="880">horloge, reset</text>
+    <rect x="1290" y="868" width="40" height="14" rx="7" fill="#fff" stroke="#333"/><text x="1336" y="880">étiquette</text>
+    <text x="260" y="900" fill="#555">Étiquette arrondie : signal relié par son nom (deux étiquettes de même nom sont le même fil). Trait barré marqué n : bus de n bits. Point : dérivation.</text>
+  </g>
+</svg>
+</div>
+<div class="legende">Figure 2a : architecture organique, vue macro : sous-systèmes implémentés dans le FPGA (robot_sumo_top) et leurs interconnexions, avec les noms des signaux du code VHDL.</div>
+</div>
+
+<div class="paysage">
+<h3>2.2 bis Architecture organique : vue détaillée</h3>
+<div class="figure">
+<svg viewBox="0 0 1620 930" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
+  <defs>
+    <marker id="oad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+    <marker id="obd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2f6fd0"/></marker>
+    <marker id="ord" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d0312d"/></marker>
+    <marker id="ogd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b8860b"/></marker>
+  </defs>
+
+  <!-- ===== Zone FPGA ===== -->
+  <rect x="260" y="40" width="1100" height="815" fill="#eaf1fb" stroke="#7a9cc6" stroke-dasharray="6 4"/>
+  <text x="810" y="70" text-anchor="middle" font-size="22" font-weight="bold" fill="#2f5b94">FPGA Cyclone IV : robot_sumo_top</text>
+  <text x="810" y="93" text-anchor="middle" font-size="12.5" fill="#b8860b">Tous les blocs sont cadencés par Clk_500KHz et remis à zéro par rst_b, sauf circuit_reset, diviseur_frequence et l'IP de l'ADC (50 MHz)</text>
+
+  <!-- Repères des trois bandes -->
+  <g font-size="11" font-style="italic" fill="#7a9cc6">
+    <text x="1350" y="118" text-anchor="end">capteurs et décision</text>
+    <text x="1350" y="505" text-anchor="end">liaison série et choix du mode</text>
+    <text x="1350" y="760" text-anchor="end">horloge et reset</text>
+  </g>
+  <g stroke="#c5d5ea" stroke-width="1">
+    <path d="M275,490 L1345,490"/><path d="M275,750 L1345,750"/>
+  </g>
+
+  <!-- ===== Blocs ===== -->
+  <g stroke="#333" stroke-width="1.3" fill="#fff">
+    <rect x="290" y="130" width="130" height="200"/>
+    <rect x="520" y="130" width="160" height="200"/>
+    <rect x="520" y="400" width="160" height="60"/>
+    <rect x="1000" y="130" width="70" height="300"/>
+    <rect x="1150" y="135" width="120" height="50"/>
+    <rect x="1150" y="215" width="120" height="140"/>
+    <rect x="1150" y="385" width="120" height="50"/>
+    <rect x="290" y="520" width="130" height="45"/>
+    <rect x="290" y="630" width="130" height="50"/>
+    <rect x="290" y="705" width="130" height="38"/>
+  </g>
+  <g stroke="#333" stroke-width="1.3" fill="#eef5ec">
+    <rect x="290" y="770" width="130" height="50"/>
+    <rect x="520" y="770" width="160" height="50"/>
+  </g>
+  <g stroke="#b07a00" stroke-width="1.6" fill="#fff3dc">
+    <rect x="780" y="130" width="160" height="120"/>
+    <rect x="780" y="270" width="160" height="120"/>
+    <rect x="520" y="515" width="160" height="85"/>
+    <rect x="520" y="625" width="160" height="60"/>
+  </g>
+
+  <g text-anchor="middle" font-weight="bold" font-size="14">
+    <text x="355" y="200">IP ADC</text><text x="355" y="218">controller</text>
+    <text x="600" y="215">detection_</text><text x="600" y="233">capteurs</text>
+    <text x="600" y="425">batterie_monitor</text>
+    <text x="860" y="182">fsm_combat</text>
+    <text x="860" y="322">suiveur_ligne</text>
+    <text x="1210" y="157">PWM</text><text x="1210" y="407">PWM</text>
+    <text x="1210" y="278">registres</text><text x="1210" y="295">de sortie</text>
+    <text x="1035" y="280" transform="rotate(-90 1035 280)">aiguillage (multiplexeur)</text>
+    <text x="355" y="548">UART_RX</text>
+    <text x="600" y="550">selection_</text><text x="600" y="568">mode</text>
+    <text x="355" y="660">UART_TX</text>
+    <text x="600" y="651">message_</text><text x="600" y="669">demarrage</text>
+    <text x="355" y="723" font-size="13">masque TX</text>
+    <text x="355" y="793">circuit_reset</text>
+    <text x="600" y="793">diviseur_frequence</text>
+  </g>
+  <g text-anchor="middle" font-size="11" fill="#555">
+    <text x="355" y="238">(adc_ctrl)</text><text x="355" y="256">6 voies × 12 bits</text>
+    <text x="600" y="255">seuil noir / clair,</text><text x="600" y="270">bordure, adversaire</text>
+    <text x="600" y="444">LED7 en PWM, 1 Hz si vide</text>
+    <text x="860" y="202">FSM imposée (§6.3)</text><text x="860" y="218">6 états</text>
+    <text x="860" y="342">4 paliers, angles droits,</text><text x="860" y="358">demi-tours, 6 états</text>
+    <text x="1210" y="174">gauche, 5 kHz</text><text x="1210" y="424">droit, 5 kHz</text>
+    <text x="1210" y="314">sens moteurs, LED</text>
+    <text x="600" y="587">PC ou KEY0 / KEY1</text>
+    <text x="355" y="738">ligne au repos au reset</text>
+    <text x="355" y="810">rst_b à 0 pendant 1 ms</text>
+    <text x="600" y="810">50 MHz ÷ 100</text>
+  </g>
+  <g text-anchor="middle" font-size="10.5" fill="#b8860b">
+    <text x="355" y="292">CLOCK = clock_50</text><text x="355" y="308">RESET = NOT rst_b</text>
+  </g>
+
+  <!-- ===== Périphériques à gauche ===== -->
+  <text x="20" y="102" font-size="13" fill="#2f6fd0">Capteurs de sol (×5)</text>
+  <rect x="30" y="110" width="26" height="150" fill="#dde8f7" stroke="#2f6fd0"/>
+  <g fill="#2f6fd0"><rect x="33" y="116" width="20" height="20"/><rect x="33" y="145" width="20" height="20"/><rect x="33" y="174" width="20" height="20"/><rect x="33" y="203" width="20" height="20"/><rect x="33" y="232" width="20" height="20"/></g>
+  <g stroke="#2f6fd0" fill="none" marker-end="url(#obd)">
+    <path d="M56,126 L148,182"/><path d="M56,155 L148,191"/><path d="M56,184 L148,200"/><path d="M56,213 L148,209"/><path d="M56,242 L148,218"/>
+  </g>
+  <rect x="150" y="170" width="70" height="60" fill="#fff" stroke="#333"/>
+  <text x="185" y="197" text-anchor="middle" font-weight="bold" font-size="13">ADC</text>
+  <text x="185" y="215" text-anchor="middle" font-size="9.5">ADC128S022</text>
+  <text x="150" y="248" font-size="9.5" fill="#d0312d">adc_cs_n, adc_sclk,</text>
+  <text x="150" y="260" font-size="9.5" fill="#d0312d">adc_saddr : sorties</text>
+  <text x="150" y="272" font-size="9.5" fill="#d0312d">adc_sdat : entrée</text>
+  <text x="150" y="284" font-size="9.5" fill="#555">SCLK 3,125 MHz</text>
+  <rect x="40" y="285" width="24" height="40" rx="3" fill="#fff" stroke="#333" stroke-width="1.6"/>
+  <rect x="47" y="280" width="10" height="5" fill="#333"/>
+  <text x="52" y="304" text-anchor="middle" font-weight="bold">+</text>
+  <text x="20" y="344" font-size="12">Tension piles</text>
+  <path d="M64,300 L148,227" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <path d="M222,200 L288,200" stroke="#d0312d" stroke-width="2" fill="none" marker-start="url(#ord)" marker-end="url(#ord)"/>
+  <text x="255" y="190" text-anchor="middle" font-size="11" fill="#d0312d">Bus SPI</text>
+  <path d="M250,207 L258,193" stroke="#d0312d"/><text x="261" y="216" font-size="10" fill="#d0312d">4</text>
+
+  <text x="20" y="378" font-size="12">Capteurs IR adversaire (×2)</text>
+  <circle cx="35" cy="400" r="8" fill="#555"/><circle cx="58" cy="400" r="8" fill="#555"/>
+  <polyline points="70,400 470,400 470,318 518,318" stroke="#2f6fd0" fill="none" marker-end="url(#obd)"/>
+  <text x="100" y="393" font-size="11" fill="#2f6fd0">ir_gauche_b, ir_droit_b</text>
+  <path d="M296,406 L304,394" stroke="#2f6fd0"/><text x="307" y="415" font-size="10" fill="#2f6fd0">2</text>
+
+  <text x="20" y="478" font-weight="bold" font-size="12">KEY0 / KEY1</text>
+  <text x="20" y="492" font-size="10">(boutons DE0-Nano)</text>
+  <polyline points="120,474 560,474 560,513" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="140" y="467" font-size="11">key0_b, key1_b</text>
+  <path d="M296,480 L304,468" stroke="#333"/><text x="307" y="489" font-size="10">2</text>
+
+  <rect x="20" y="520" width="190" height="100" fill="#fff" stroke="#333"/>
+  <text x="115" y="552" text-anchor="middle" font-weight="bold" font-size="13">PC (PuTTY)</text>
+  <text x="115" y="572" text-anchor="middle" font-size="11">module USB/série</text>
+  <text x="115" y="588" text-anchor="middle" font-size="11">FT232RL, 9600 bauds</text>
+  <path d="M210,542 L288,542" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="216" y="536" font-size="11">uart_rx</text>
+  <polyline points="288,724 245,724 245,605 212,605" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="216" y="599" font-size="11">uart_tx</text>
+
+  <text x="20" y="792" font-weight="bold" font-size="12">BP1</text>
+  <path d="M60,788 L288,788" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="150" y="782" font-size="11">bp1_b</text>
+  <text x="20" y="840" font-weight="bold" font-size="12">CLOCK_50</text>
+  <text x="20" y="854" font-size="10">oscillateur 50 MHz</text>
+  <polyline points="110,836 600,836 600,822" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="150" y="830" font-size="11">clock_50</text>
+  <circle cx="265" cy="836" r="3" fill="#333"/>
+  <polyline points="265,836 265,806 288,806" stroke="#333" fill="none" marker-end="url(#oad)"/>
+
+  <!-- ===== Bande 1 : capteurs et décision ===== -->
+  <g stroke="#2f6fd0" fill="none" marker-end="url(#obd)">
+    <path d="M420,150 L518,150"/><path d="M420,180 L518,180"/><path d="M420,210 L518,210"/>
+    <path d="M420,240 L518,240"/><path d="M420,270 L518,270"/><path d="M420,300 L518,300"/>
+  </g>
+  <g font-size="10.5" fill="#2f6fd0">
+    <text x="426" y="145">CH0 batterie (12)</text><text x="426" y="175">CH1 centre g. (12)</text><text x="426" y="205">CH2 centre (12)</text>
+    <text x="426" y="235">CH3 centre d. (12)</text><text x="426" y="265">CH4 gauche (12)</text><text x="426" y="295">CH5 droit (12)</text>
+  </g>
+  <text x="426" y="124" font-size="9.5" fill="#555">6 × std_logic_vector(11 downto 0)</text>
+  <g font-size="9.5" fill="#b8860b" text-anchor="middle">
+    <text x="600" y="150">6 registres de 12 bits :</text><text x="600" y="162">passage 50 MHz → 500 kHz</text>
+  </g>
+  <g font-size="9.5" fill="#555" text-anchor="middle">
+    <text x="600" y="295">noir si code &gt; SEUIL_NOIR_G (2048)</text>
+    <text x="600" y="308">bordure maintenue 300 ms</text>
+  </g>
+  <text x="355" y="274" text-anchor="middle" font-size="10.5" fill="#555">SCLK = 50 MHz / 16</text>
+  <g font-size="10" fill="#555" text-anchor="middle">
+    <text x="860" y="236">codage one-hot : 6 bascules</text>
+    <text x="860" y="376">codage one-hot : 6 bascules</text>
+  </g>
+  <path d="M680,150 L778,150" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="688" y="144" font-size="11">adversaire (1)</text>
+  <path d="M680,180 L778,180" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="688" y="174" font-size="11">bordure (1)</text>
+  <path d="M680,300 L778,300" stroke="#2f6fd0" fill="none" marker-end="url(#obd)"/>
+  <text x="688" y="294" font-size="11" fill="#2f6fd0">sol_noir</text>
+  <path d="M752,306 L760,294" stroke="#2f6fd0"/><text x="763" y="315" font-size="10" fill="#2f6fd0">5</text>
+  <text x="684" y="326" font-size="8.5" fill="#2f6fd0">b4 gauche … b0 droit</text>
+  <path d="M600,330 L600,398" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="594" y="360" font-size="10.5" text-anchor="end">code_batterie</text>
+  <text x="594" y="373" font-size="10" fill="#555" text-anchor="end">unsigned(11 downto 0)</text>
+  <!-- Format des commandes moteurs -->
+  <g font-size="10" fill="#555">
+    <text x="780" y="408" font-weight="bold" fill="#d0312d">commandes d'une machine à états (16 bits) :</text>
+    <text x="780" y="421">avance_gauche, avance_droite : 2 × std_logic</text>
+    <text x="780" y="434">('1' = la roue avance) ;</text>
+    <text x="780" y="447">vitesse_gauche, vitesse_droite :</text>
+    <text x="780" y="460">2 × unsigned(6 downto 0), en % (0 à 100),</text>
+    <text x="780" y="473">7 bits car 100 &lt; 2⁷ = 128</text>
+  </g>
+
+  <path d="M940,190 L998,190" stroke="#d0312d" stroke-width="1.6" fill="none" marker-end="url(#ord)"/>
+  <text x="944" y="183" font-size="10">commandes</text>
+  <path d="M962,197 L970,183" stroke="#d0312d"/><text x="973" y="206" font-size="10" fill="#d0312d">16</text>
+  <path d="M940,330 L998,330" stroke="#d0312d" stroke-width="1.6" fill="none" marker-end="url(#ord)"/>
+  <text x="944" y="323" font-size="10">commandes</text>
+  <path d="M962,337 L970,323" stroke="#d0312d"/><text x="973" y="346" font-size="10" fill="#d0312d">16</text>
+
+  <path d="M1070,160 L1148,160" stroke="#d0312d" fill="none" marker-end="url(#ord)"/>
+  <text x="1076" y="154" font-size="10.5" fill="#d0312d">vitesse_g (7)</text>
+  <path d="M1070,285 L1148,285" stroke="#d0312d" fill="none" marker-end="url(#ord)"/>
+  <text x="1076" y="281" font-size="10" fill="#d0312d">avance_g, _d (2)</text>
+  <path d="M1070,410 L1148,410" stroke="#d0312d" fill="none" marker-end="url(#ord)"/>
+  <text x="1076" y="404" font-size="10.5" fill="#d0312d">vitesse_d (7)</text>
+
+  <!-- Sorties vers les ponts en H et les LED -->
+  <path d="M1270,160 L1398,160" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="1280" y="154" font-size="11">mot_gauche_en</text>
+  <text x="1280" y="173" font-size="9.5" fill="#555">PWM 5 kHz (200 µs)</text>
+  <path d="M1270,230 L1398,230" stroke="#d0312d" fill="none" marker-end="url(#ord)"/>
+  <text x="1280" y="224" font-size="11" fill="#d0312d">mot_gauche_dir</text>
+  <text x="1280" y="243" font-size="9.5" fill="#555">niveau = sens</text>
+  <path d="M1270,290 L1398,290" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="1280" y="284" font-size="11">led(7 downto 0)</text>
+  <path d="M1350,296 L1358,284" stroke="#333"/><text x="1361" y="305" font-size="10">8</text>
+  <path d="M1270,340 L1398,340" stroke="#d0312d" fill="none" marker-end="url(#ord)"/>
+  <text x="1280" y="334" font-size="11" fill="#d0312d">mot_droit_dir</text>
+  <text x="1280" y="353" font-size="9.5" fill="#555">niveau = sens</text>
+  <path d="M1270,410 L1398,410" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="1280" y="404" font-size="11">mot_droit_en</text>
+  <text x="1280" y="423" font-size="9.5" fill="#555">PWM 5 kHz (200 µs)</text>
+  <g font-size="9.5" fill="#555">
+    <text x="1400" y="452">led(7) batterie, led(6..5) mode :</text>
+    <text x="1400" y="465">00 attente, 01 combat, 10 suiveur ;</text>
+    <text x="1400" y="478">led(4..0) = sol_noir</text>
+  </g>
+
+  <text x="1445" y="132" text-anchor="middle" font-size="11" fill="#555">L293D</text>
+  <rect x="1400" y="140" width="90" height="110" fill="#fff" stroke="#333"/>
+  <text x="1445" y="190" text-anchor="middle" font-size="13">Pont</text><text x="1445" y="208" text-anchor="middle" font-size="13">en H</text>
+  <path d="M1490,195 L1527,195" stroke="#333"/>
+  <circle cx="1556" cy="195" r="28" fill="#6ab04c"/><text x="1556" y="200" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">M</text>
+  <rect x="1400" y="268" width="150" height="44" fill="#fff" stroke="#333"/>
+  <text x="1475" y="287" text-anchor="middle" font-size="13">8 LED</text>
+  <text x="1475" y="303" text-anchor="middle" font-size="10">batterie, mode, capteurs</text>
+  <rect x="1400" y="325" width="90" height="110" fill="#fff" stroke="#333"/>
+  <text x="1445" y="375" text-anchor="middle" font-size="13">Pont</text><text x="1445" y="393" text-anchor="middle" font-size="13">en H</text>
+  <path d="M1490,380 L1527,380" stroke="#333"/>
+  <circle cx="1556" cy="380" r="28" fill="#6ab04c"/><text x="1556" y="385" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">M</text>
+
+  <!-- ===== Étiquettes de signaux (même nom = même signal) ===== -->
+  <g font-size="10" text-anchor="middle">
+    <!-- départs -->
+    <rect x="692" y="409" width="72" height="18" rx="9" fill="#fff" stroke="#d0312d"/><text x="728" y="422" fill="#d0312d">batt_vide</text>
+    <rect x="692" y="436" width="72" height="18" rx="9" fill="#fff" stroke="#333"/><text x="728" y="449">led7</text>
+    <rect x="692" y="526" width="72" height="18" rx="9" fill="#fff" stroke="#333"/><text x="728" y="539">mode_combat</text>
+    <rect x="692" y="556" width="72" height="18" rx="9" fill="#fff" stroke="#333"/><text x="728" y="569">mode_suiveur</text>
+    <!-- arrivées : fsm_combat, suiveur_ligne -->
+    <rect x="696" y="201" width="68" height="18" rx="9" fill="#fff" stroke="#333"/><text x="730" y="214">mode_combat</text>
+    <rect x="696" y="226" width="68" height="18" rx="9" fill="#fff" stroke="#d0312d"/><text x="730" y="239" fill="#d0312d">batt_vide</text>
+    <rect x="696" y="331" width="68" height="18" rx="9" fill="#fff" stroke="#333"/><text x="730" y="344">mode_suiveur</text>
+    <rect x="696" y="356" width="68" height="18" rx="9" fill="#fff" stroke="#d0312d"/><text x="730" y="369" fill="#d0312d">batt_vide</text>
+    <!-- arrivée : aiguillage -->
+    <rect x="1001" y="452" width="68" height="18" rx="9" fill="#fff" stroke="#333"/><text x="1035" y="465">mode_combat</text>
+    <!-- arrivées : registres de sortie -->
+    <rect x="1074" y="226" width="66" height="18" rx="9" fill="#fff" stroke="#333"/><text x="1107" y="239">led7</text>
+    <rect x="1074" y="251" width="66" height="18" rx="9" fill="#fff" stroke="#333"/><text x="1107" y="264">mode_combat</text>
+    <rect x="1074" y="301" width="66" height="18" rx="9" fill="#fff" stroke="#333"/><text x="1107" y="314">mode_suiveur</text>
+    <rect x="1074" y="326" width="66" height="18" rx="9" fill="#fff" stroke="#2f6fd0"/><text x="1107" y="339" fill="#2f6fd0">sol_noir</text>
+  </g>
+  <g fill="none" stroke-width="1.2">
+    <path d="M680,418 L690,418" stroke="#d0312d"/>
+    <path d="M680,445 L690,445" stroke="#333"/>
+    <path d="M680,535 L690,535" stroke="#333"/>
+    <path d="M680,565 L690,565" stroke="#333"/>
+    <path d="M764,210 L778,210" stroke="#333" marker-end="url(#oad)"/>
+    <path d="M764,235 L778,235" stroke="#d0312d" marker-end="url(#ord)"/>
+    <path d="M764,340 L778,340" stroke="#333" marker-end="url(#oad)"/>
+    <path d="M764,365 L778,365" stroke="#d0312d" marker-end="url(#ord)"/>
+    <path d="M1035,452 L1035,432" stroke="#333" marker-end="url(#oad)"/>
+    <path d="M1140,235 L1148,235" stroke="#333"/>
+    <path d="M1140,260 L1148,260" stroke="#333"/>
+    <path d="M1140,310 L1148,310" stroke="#333"/>
+    <path d="M1140,335 L1148,335" stroke="#2f6fd0"/>
+  </g>
+  <text x="1077" y="485" font-size="10.5" fill="#555">sélection : combat si mode_combat = 1</text>
+
+  <!-- ===== Bande 2 : liaison série et choix du mode ===== -->
+  <path d="M420,542 L518,542" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="426" y="536" font-size="10.5">rx_dv, rx_octet (8)</text>
+  <text x="426" y="556" font-size="9" fill="#555">rx_dv : 1 cycle</text>
+  <text x="426" y="567" font-size="9" fill="#555">par octet reçu</text>
+  <path d="M518,645 L422,645" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="428" y="639" font-size="10.5">tx_dv, tx_octet (8)</text>
+  <path d="M422,668 L518,668" stroke="#333" fill="none" marker-end="url(#oad)"/>
+  <text x="428" y="662" font-size="10.5">tx_actif (1)</text>
+  <path d="M355,680 L355,703" stroke="#333" fill="none" marker-end="url(#oad)"/>
   <text x="361" y="696" font-size="10.5">tx_serie (1)</text>
   <g font-size="9.5" fill="#555" text-anchor="middle">
     <text x="355" y="560">52 cycles par bit</text>
@@ -493,9 +844,9 @@
   </g>
 
   <!-- ===== Bande 3 : horloge et reset ===== -->
-  <path d="M420,790 L518,790" stroke="#b8860b" stroke-width="1.8" fill="none" marker-end="url(#og)"/>
+  <path d="M420,790 L518,790" stroke="#b8860b" stroke-width="1.8" fill="none" marker-end="url(#ogd)"/>
   <text x="430" y="783" font-size="11" font-weight="bold" fill="#b8860b">rst_b</text>
-  <path d="M680,790 L730,790" stroke="#b8860b" stroke-width="1.8" fill="none" marker-end="url(#og)"/>
+  <path d="M680,790 L730,790" stroke="#b8860b" stroke-width="1.8" fill="none" marker-end="url(#ogd)"/>
   <text x="738" y="794" font-size="12" font-weight="bold" fill="#b8860b">Clk_500KHz</text>
   <text x="738" y="810" font-size="11" fill="#b8860b">horloge des blocs du domaine 500 kHz</text>
   <text x="430" y="806" font-size="10" fill="#b8860b">(et tous les blocs)</text>
@@ -514,7 +865,7 @@
   </g>
 </svg>
 </div>
-<div class="legende">Figure 2 : architecture organique implémentée dans le FPGA (robot_sumo_top) : sous-systèmes et interconnexions, avec les noms des signaux du code VHDL et leur largeur.</div>
+<div class="legende">Figure 2b : architecture organique, vue détaillée : largeur et type de chaque liaison, synchronisation des entrées asynchrones (2 FF), passage des mesures de 50 MHz à 500 kHz, format des commandes moteurs.</div>
 </div>
 
 <div class="paysage">
@@ -1153,7 +1504,7 @@
 <h2>3. Machines à états (unité de contrôle)</h2>
 <h3>3.1 Combat SUMO (fsm_combat), conforme au diagramme du §6.3</h3>
 <div class="figure">
-<svg viewBox="0 0 980 340" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
+<svg viewBox="0 0 980 300" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
   <defs>
     <marker id="f2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
   </defs>
@@ -1174,11 +1525,11 @@
     <text x="95" y="233">ARRET</text>
   </g>
   <g font-size="10.5" fill="#555" text-anchor="middle">
-    <text x="95" y="81">arrêt (vitesse 0)</text>
+    <text x="95" y="81">arrêt</text>
     <text x="330" y="81">arrêt, compte 5 s</text>
-    <text x="600" y="81">G avant, D arrière, 40 %</text>
-    <text x="600" y="251">G et D avant, 100 %</text>
-    <text x="865" y="166">G et D arrière, 70 %</text>
+    <text x="600" y="81">rotation sur place 40 %</text>
+    <text x="600" y="251">marche avant 100 %</text>
+    <text x="865" y="166">marche arrière 70 %</text>
     <text x="95" y="251">arrêt définitif</text>
   </g>
   <g stroke="#333" fill="none" marker-end="url(#f2)">
@@ -1201,14 +1552,10 @@
   </g>
   <text x="20" y="20" font-size="10.5" fill="#555">Depuis tout état : batt_vide = 1 -&gt; ARRET (prioritaire) ; mode combat quitté -&gt; POWER_ON (sauf depuis ARRET).</text>
   <text x="180" y="241" font-size="10.5" fill="#b03a2e">seul un reset en sort</text>
-  <g font-size="10.5" fill="#1a1a1a">
-    <text x="20" y="292"><tspan font-weight="bold">Entrées</tspan> (STD_LOGIC, 1 bit chacune) : actif (= s_mode_combat), adversaire, bordure, batt_vide.</text>
-    <text x="20" y="308"><tspan font-weight="bold">Sorties</tspan> : avance_gauche, avance_droite (STD_LOGIC) ; vitesse_gauche = vitesse_droite (UNSIGNED(6 DOWNTO 0), en %).</text>
-    <text x="20" y="324"><tspan font-weight="bold">Registres</tspan> : etat (6 états, codage one-hot choisi par Quartus : 6 bascules) ; duree_attente (0 à 2 500 000 : 22 bits, 5 s à 500 kHz).</text>
-  </g>
 </svg>
 </div>
 <div class="legende">Figure 5 : machine à états du combat (Moore : la commande des roues ne dépend que de l'état). Dans chaque état, la bordure est testée avant l'adversaire.</div>
+<p class="interface"><b>Entrées</b> (STD_LOGIC, 1 bit chacune) : actif (= s_mode_combat), adversaire, bordure, batt_vide.<br><b>Sorties</b> : avance_gauche, avance_droite (STD_LOGIC) ; vitesse_gauche = vitesse_droite (UNSIGNED(6 DOWNTO 0), en %).<br><b>Registres</b> : etat (6 états, codage one-hot choisi par Quartus : 6 bascules) ; duree_attente (0 à 2 500 000 : 22 bits, 5 s à 500 kHz).</p>
 <table>
 <tr><th>État</th><th>Commande des roues</th><th>Transitions (priorité décroissante)</th></tr>
 <tr><td>POWER_ON</td><td>arrêt</td><td>mode combat choisi (<code>c</code>) -&gt; ATTENTE_5S</td></tr>
@@ -1222,7 +1569,7 @@
 
 <h3>3.2 Suiveur de ligne (suiveur_ligne)</h3>
 <div class="figure">
-<svg viewBox="0 0 980 340" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
+<svg viewBox="0 0 980 300" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
   <defs>
     <marker id="f3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
   </defs>
@@ -1245,8 +1592,8 @@
   <g font-size="10.5" fill="#555" text-anchor="middle">
     <text x="85" y="81">arrêt</text>
     <text x="345" y="81">paliers 65 / 45 / 30 / 0 %</text>
-    <text x="665" y="81">pivot 65 % côté perdu, sinon 30 %</text>
-    <text x="345" y="251">pivot à droite, 65 %</text>
+    <text x="665" y="81">pivot côté perdu, sinon 30 %</text>
+    <text x="345" y="251">pivot à droite</text>
     <text x="665" y="251">arrêt</text>
     <text x="895" y="157">batt_vide = 1</text>
     <text x="895" y="173">arrêt jusqu'au reset</text>
@@ -1268,14 +1615,10 @@
     <text x="338" y="155" text-anchor="end">capteur centre noir</text>
   </g>
   <text x="20" y="20" font-size="10.5" fill="#555">Bout = 200 ms de blanc sans côté connu. Depuis tout état : batt_vide = 1 -&gt; ARRET_BATTERIE ; mode suiveur quitté -&gt; INACTIF.</text>
-  <g font-size="10.5" fill="#1a1a1a">
-    <text x="20" y="292"><tspan font-weight="bold">Entrées</tspan> : actif (= s_mode_suiveur, 1 bit), sol_noir (STD_LOGIC_VECTOR(4 DOWNTO 0), 5 bits), batt_vide (1 bit).</text>
-    <text x="20" y="308"><tspan font-weight="bold">Sorties</tspan> : avance_gauche, avance_droite (STD_LOGIC) ; vitesse_gauche, vitesse_droite (UNSIGNED(6 DOWNTO 0), en %).</text>
-    <text x="20" y="324"><tspan font-weight="bold">Registres</tspan> : etat (one-hot, 6 bascules), position (5 bits), duree_blanc et duree_branche (0 à 100 000 : 17 bits), nb_fins (0 à 4 : 3 bits), branche_g, branche_d.</text>
-  </g>
 </svg>
 </div>
 <div class="legende">Figure 6 : machine à états du suiveur de ligne (Moore). Les vitesses sont celles de la roue intérieure ; la roue extérieure reste à 65 %.</div>
+<p class="interface"><b>Entrées</b> : actif (= s_mode_suiveur, 1 bit), sol_noir (STD_LOGIC_VECTOR(4 DOWNTO 0), 5 bits), batt_vide (1 bit).<br><b>Sorties</b> : avance_gauche, avance_droite (STD_LOGIC) ; vitesse_gauche, vitesse_droite (UNSIGNED(6 DOWNTO 0), en %).<br><b>Registres</b> : etat (one-hot, 6 bascules), position (5 bits), duree_blanc et duree_branche (0 à 100 000 : 17 bits), nb_fins (0 à 4 : 3 bits), branche_g, branche_d.</p>
 <table>
 <tr><th>État</th><th>Comportement</th></tr>
 <tr><td>INACTIF</td><td>Mode suiveur non choisi : arrêt, compteur d'extrémités remis à 0.</td></tr>
