@@ -11,15 +11,22 @@
 --                horloge 500 kHz :
 --                - INACTIF : mode non sélectionné, moteurs arrêtés ;
 --                - SUIVI : correction selon la position de la ligne sous les
---                  5 capteurs (tout droit, correction légère, virage doux, roue intérieure
---                  arrêtée pour un virage serré, sans marche arrière) ;
+--                  5 capteurs (tout droit, correction légère, virage doux,
+--                  roue intérieure arrêtée pour un virage serré) ;
 --                - PERTE_LIGNE : les 5 capteurs voient blanc. Si la ligne
---                  était sur un côté, c'est un virage serré : on pivote de ce
---                  côté. Si elle était au centre, on avance lentement ; après
+--                  était sur un côté, le robot pivote sur place de ce côté
+--                  jusqu'à la retrouver (c'est aussi ce qui le fait revenir
+--                  sur la ligne au bout d'un parcours). Si elle était au
+--                  centre, on avance lentement ; après
 --                  FIN_LIGNE_CYCLES_G cycles de blanc, c'est une extrémité ;
 --                - DEMI_TOUR : pivot à droite jusqu'à retrouver la ligne ;
 --                - FIN_PARCOURS : 4 extrémités atteintes, arrêt ;
 --                - ARRET_BATTERIE : batterie vide, arrêt définitif.
+--                Ligne voisine : un capteur extérieur séparé du centre par
+--                un capteur blanc voit une autre trace ; il est ignoré
+--                (signal ligne_vue). Aucune roue ne recule tant que la ligne
+--                est visible : la marche arrière est réservée aux pivots sur
+--                place (ligne perdue, demi-tour).
 --                Le registre "position" mémorise les derniers capteurs ayant
 --                vu la ligne : il donne la correction en SUIVI et le côté où
 --                tourner en PERTE_LIGNE.
@@ -70,12 +77,20 @@ ARCHITECTURE suiveur_ligne_arch OF suiveur_ligne IS
   -- 2 allers / retours sur un circuit ouvert = 4 extrémités atteintes.
   CONSTANT NB_EXTREMITES : NATURAL := 4;
 
-  -- Vitesses en % (CALIBRATION).
+  -- Vitesses en % (CALIBRATION), réglées sur la piste à chemins plus
+  -- étroits : 50 / 35 / 25 trop lent (suit mal), 61 / 43 / 30 puis
+  -- 66 / 46 / 32 bons mais pas assez rapides.
   CONSTANT VITESSE_ARRET  : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(0, 7);
-  CONSTANT VITESSE_SUIVI  : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(65, 7);  -- ligne droite
-  CONSTANT VITESSE_LEGER  : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(45, 7);  -- roue intérieure, léger écart
-  CONSTANT VITESSE_VIRAGE : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(30, 7);  -- roue intérieure, avance lente
+  CONSTANT VITESSE_SUIVI  : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(72, 7);  -- ligne droite
+  CONSTANT VITESSE_LEGER  : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(50, 7);  -- roue intérieure, léger écart
+  CONSTANT VITESSE_VIRAGE : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(35, 7);  -- roue intérieure, avance lente
+  -- Pivot sur place (ligne perdue d'un côté, demi-tour) : une roue en
+  -- arrière, l'autre en avant, toutes deux à cette vitesse.
+  -- 61 % : demi-tour jugé trop lent, passé à 75 %.
+  CONSTANT VITESSE_PIVOT : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(75, 7);
 
+  -- Capteurs qui voient NOTRE ligne : sol_noir sans les traces voisines.
+  SIGNAL ligne_vue   : STD_LOGIC_VECTOR(4 DOWNTO 0);
   -- Derniers capteurs ayant vu la ligne (même ordre que sol_noir).
   SIGNAL position    : STD_LOGIC_VECTOR(4 DOWNTO 0);
   -- Cycles de blanc consécutifs en PERTE_LIGNE.
@@ -89,8 +104,8 @@ ARCHITECTURE suiveur_ligne_arch OF suiveur_ligne IS
   SIGNAL duree_branche : NATURAL RANGE 0 TO FIN_LIGNE_CYCLES_G;
 
   -- Position de la ligne déduite de "position", du plus fort au plus
-  -- faible écart : capteur extérieur seul (loin), capteur centre-côté sans
-  -- le centre (pres), capteur centre-côté avec le centre (leger).
+  -- faible écart : ligne qui touche le capteur extérieur (loin), capteur
+  -- centre-côté seul (pres), capteur centre-côté avec le centre (leger).
   SIGNAL ligne_a_gauche_loin  : STD_LOGIC;
   SIGNAL ligne_a_droite_loin  : STD_LOGIC;
   SIGNAL ligne_a_gauche_pres  : STD_LOGIC;
@@ -102,17 +117,31 @@ ARCHITECTURE suiveur_ligne_arch OF suiveur_ligne IS
   SIGNAL perdue_a_droite      : STD_LOGIC;
 
   -- Mouvements commandés, décodés depuis l'état et la position.
-  SIGNAL pivot_gauche  : STD_LOGIC;   -- roue gauche recule, droite avance
-  SIGNAL pivot_droit   : STD_LOGIC;   -- roue droite recule, gauche avance
   SIGNAL ralentir_g    : STD_LOGIC;   -- roue gauche à vitesse réduite
   SIGNAL ralentir_d    : STD_LOGIC;   -- roue droite à vitesse réduite
   SIGNAL corriger_g    : STD_LOGIC;   -- roue gauche à vitesse légère
   SIGNAL corriger_d    : STD_LOGIC;   -- roue droite à vitesse légère
+  SIGNAL pivot_gauche  : STD_LOGIC;   -- roue gauche recule, droite avance
+  SIGNAL pivot_droit   : STD_LOGIC;   -- roue droite recule, gauche avance
   SIGNAL arreter_g     : STD_LOGIC;   -- roue gauche arrêtée (virage serré)
   SIGNAL arreter_d     : STD_LOGIC;   -- roue droite arrêtée (virage serré)
   SIGNAL moteurs_coupes: STD_LOGIC;   -- robot à l'arrêt
 
 BEGIN
+
+  ------------------------------------------------------------------------------
+  -- Ligne voisine : sur une piste aux chemins serrés, un capteur extérieur
+  -- peut voir un autre bout de piste. Une seule ligne ne peut pas laisser
+  -- un capteur blanc entre le centre et l'extérieur : si le capteur centre
+  -- voit la ligne et que son voisin voit blanc, le capteur extérieur voit
+  -- une autre trace, on l'ignore (sinon le motif 10100 serait pris pour
+  -- « ligne tout à gauche »).
+  ------------------------------------------------------------------------------
+  ligne_vue(4) <= sol_noir(4) AND NOT (sol_noir(2) AND NOT sol_noir(3));
+  ligne_vue(3) <= sol_noir(3);
+  ligne_vue(2) <= sol_noir(2);
+  ligne_vue(1) <= sol_noir(1);
+  ligne_vue(0) <= sol_noir(0) AND NOT (sol_noir(2) AND NOT sol_noir(1));
 
   ------------------------------------------------------------------------------
   -- Calcul de l'état suivant, de la position, du décompte de blanc et du
@@ -131,16 +160,16 @@ BEGIN
     ELSIF RISING_EDGE(clk) THEN
 
       -- Mémorise la position de la ligne chaque fois qu'elle est vue.
-      IF sol_noir /= "00000" THEN
-        position <= sol_noir;
+      IF ligne_vue /= "00000" THEN
+        position <= ligne_vue;
       END IF;
 
       -- Branche vue par un seul capteur extérieur : côté retenu un moment.
-      IF sol_noir(4) = '1' AND sol_noir(0) = '0' THEN
+      IF ligne_vue(4) = '1' AND ligne_vue(0) = '0' THEN
         branche_g     <= '1';
         branche_d     <= '0';
         duree_branche <= FIN_LIGNE_CYCLES_G;
-      ELSIF sol_noir(0) = '1' AND sol_noir(4) = '0' THEN
+      ELSIF ligne_vue(0) = '1' AND ligne_vue(4) = '0' THEN
         branche_g     <= '0';
         branche_d     <= '1';
         duree_branche <= FIN_LIGNE_CYCLES_G;
@@ -175,13 +204,13 @@ BEGIN
 
           WHEN SUIVI =>
             -- Plus aucun capteur sur la ligne : premier cycle de blanc.
-            IF sol_noir = "00000" THEN
+            IF ligne_vue = "00000" THEN
               etat        <= PERTE_LIGNE;
               duree_blanc <= 1;
             END IF;
 
           WHEN PERTE_LIGNE =>
-            IF sol_noir /= "00000" THEN
+            IF ligne_vue /= "00000" THEN
               -- Ligne retrouvée : reprise du suivi.
               etat <= SUIVI;
             ELSIF duree_blanc >= FIN_LIGNE_CYCLES_G - 1
@@ -201,7 +230,7 @@ BEGIN
 
           WHEN DEMI_TOUR =>
             -- Pivot jusqu'à ce que le capteur centre retrouve la ligne.
-            IF sol_noir(2) = '1' THEN
+            IF ligne_vue(2) = '1' THEN
               etat <= SUIVI;
             END IF;
 
@@ -219,10 +248,13 @@ BEGIN
   ------------------------------------------------------------------------------
   -- Position de la ligne, des capteurs extérieurs vers le centre.
   ------------------------------------------------------------------------------
-  ligne_a_gauche_loin  <= position(4) AND NOT position(3) AND NOT position(0);
-  ligne_a_droite_loin  <= position(0) AND NOT position(1) AND NOT position(4);
-  ligne_a_gauche_pres  <= position(3) AND NOT position(2) AND NOT position(1);
-  ligne_a_droite_pres  <= position(1) AND NOT position(2) AND NOT position(3);
+  -- loin : la ligne touche le capteur extérieur, sans le centre ni l'autre
+  --        moitié (10000, 11000) : virage serré, roue intérieure arrêtée.
+  -- pres : capteur centre-côté seul de son côté (01000) : virage doux.
+  ligne_a_gauche_loin  <= position(4) AND NOT position(2) AND NOT position(1) AND NOT position(0);
+  ligne_a_droite_loin  <= position(0) AND NOT position(2) AND NOT position(3) AND NOT position(4);
+  ligne_a_gauche_pres  <= position(3) AND NOT position(2) AND NOT position(1) AND NOT position(4);
+  ligne_a_droite_pres  <= position(1) AND NOT position(2) AND NOT position(3) AND NOT position(0);
   ligne_a_gauche_leger <= position(3) AND position(2) AND NOT position(1);
   ligne_a_droite_leger <= position(1) AND position(2) AND NOT position(3);
 
@@ -235,19 +267,13 @@ BEGIN
   ------------------------------------------------------------------------------
   -- Mouvements de Moore, décodés depuis l'état et la position mémorisée.
   ------------------------------------------------------------------------------
-  -- SUIVI : roue intérieure arrêtée si la ligne est sous un capteur extérieur
-  --         (pas de marche arrière : pas d'à-coup dans les courbes), virage
-  --         doux (roue intérieure ralentie) sous un capteur centre-côté seul,
-  --         correction légère s'il est vu avec le centre. Ces paliers
-  --         progressifs évitent les saccades dans les courbes.
-  -- PERTE_LIGNE : pivot vers la branche ou le dernier côté vu, sinon avance
-  --               lente (peut-être une extrémité).
+  -- SUIVI : roue intérieure arrêtée si la ligne touche un capteur extérieur
+  --         sans le centre (virage serré), virage doux (roue intérieure
+  --         ralentie) sous un capteur centre-côté seul, correction légère
+  --         s'il est vu avec le centre.
+  -- PERTE_LIGNE : pivot sur place du côté de la branche ou du dernier côté
+  --               vu, sinon avance lente (peut-être une extrémité).
   -- DEMI_TOUR : pivot à droite.
-  pivot_gauche <= '1' WHEN (etat = PERTE_LIGNE AND perdue_a_gauche = '1')
-                  ELSE '0';
-  pivot_droit  <= '1' WHEN (etat = PERTE_LIGNE AND perdue_a_droite = '1')
-                        OR etat = DEMI_TOUR
-                  ELSE '0';
   ralentir_g   <= '1' WHEN (etat = SUIVI AND ligne_a_gauche_pres = '1')
                         OR (etat = PERTE_LIGNE AND perdue_a_gauche = '0' AND perdue_a_droite = '0')
                   ELSE '0';
@@ -258,21 +284,28 @@ BEGIN
   corriger_d   <= '1' WHEN etat = SUIVI AND ligne_a_droite_leger = '1' ELSE '0';
   arreter_g    <= '1' WHEN etat = SUIVI AND ligne_a_gauche_loin = '1' ELSE '0';
   arreter_d    <= '1' WHEN etat = SUIVI AND ligne_a_droite_loin = '1' ELSE '0';
+  -- Pivots sur place : ligne perdue d'un côté (vers ce côté), demi-tour.
+  pivot_gauche <= '1' WHEN etat = PERTE_LIGNE AND perdue_a_gauche = '1' ELSE '0';
+  pivot_droit  <= '1' WHEN (etat = PERTE_LIGNE AND perdue_a_droite = '1' AND perdue_a_gauche = '0')
+                        OR etat = DEMI_TOUR
+                  ELSE '0';
   moteurs_coupes <= '1' WHEN etat = INACTIF OR etat = FIN_PARCOURS OR etat = ARRET_BATTERIE
                     ELSE '0';
 
-  -- Sens : seule la roue intérieure d'un pivot recule.
+  -- Sens : seule la roue intérieure d'un pivot sur place recule.
   avance_gauche <= NOT pivot_gauche;
   avance_droite <= NOT pivot_droit;
 
   -- Vitesses : arrêt, vitesse réduite, vitesse légère, ou vitesse de suivi.
-  vitesse_gauche <= VITESSE_ARRET  WHEN moteurs_coupes = '1' OR arreter_g = '1' ELSE
-                    VITESSE_VIRAGE WHEN ralentir_g = '1' ELSE
-                    VITESSE_LEGER  WHEN corriger_g = '1' ELSE
+  vitesse_gauche <= VITESSE_ARRET     WHEN moteurs_coupes = '1' OR arreter_g = '1' ELSE
+                    VITESSE_PIVOT     WHEN pivot_gauche = '1' OR pivot_droit = '1' ELSE
+                    VITESSE_VIRAGE    WHEN ralentir_g = '1' ELSE
+                    VITESSE_LEGER     WHEN corriger_g = '1' ELSE
                     VITESSE_SUIVI;
-  vitesse_droite <= VITESSE_ARRET  WHEN moteurs_coupes = '1' OR arreter_d = '1' ELSE
-                    VITESSE_VIRAGE WHEN ralentir_d = '1' ELSE
-                    VITESSE_LEGER  WHEN corriger_d = '1' ELSE
+  vitesse_droite <= VITESSE_ARRET     WHEN moteurs_coupes = '1' OR arreter_d = '1' ELSE
+                    VITESSE_PIVOT     WHEN pivot_gauche = '1' OR pivot_droit = '1' ELSE
+                    VITESSE_VIRAGE    WHEN ralentir_d = '1' ELSE
+                    VITESSE_LEGER     WHEN corriger_d = '1' ELSE
                     VITESSE_SUIVI;
 
 END ARCHITECTURE suiveur_ligne_arch;

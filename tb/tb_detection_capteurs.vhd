@@ -5,7 +5,10 @@
 -- Description  : Banc de test auto-vérifiant de la mise en forme des capteurs.
 -- Principe     : Horloge 500 kHz, maintien de la bordure réduit à 20 cycles.
 --                On vérifie : le seuil noir / clair de chaque capteur de sol
---                (bon bit de sol_noir), le signal bordure et son maintien,
+--                (bon bit de sol_noir), l'hystérésis du trigger de Schmitt
+--                (couleur gardée entre les deux seuils, dans les deux sens,
+--                bascule juste au-delà de chaque seuil), le signal bordure
+--                et son maintien,
 --                la détection de l'adversaire par chacun des deux capteurs
 --                infrarouges (actifs à '0'), et la recopie du code batterie.
 --                "TEST OK" seulement si 0 échec.
@@ -23,9 +26,13 @@ END ENTITY tb_detection_capteurs;
 ARCHITECTURE tb_detection_capteurs_arch OF tb_detection_capteurs IS
 
   CONSTANT MAINTIEN_SIM : NATURAL := 20;   -- maintien de la bordure (40 µs)
-  -- Codes ADC : noir au-dessus du seuil de 2048, clair en dessous.
-  CONSTANT NOIR  : STD_LOGIC_VECTOR(11 DOWNTO 0) := STD_LOGIC_VECTOR(TO_UNSIGNED(3200, 12));
-  CONSTANT CLAIR : STD_LOGIC_VECTOR(11 DOWNTO 0) := STD_LOGIC_VECTOR(TO_UNSIGNED(400, 12));
+  -- Codes ADC : noir au-dessus du seuil haut (2200), clair sous le seuil
+  -- bas (1900) ; ENTRE_SEUILS est dans la zone d'hystérésis.
+  CONSTANT NOIR         : STD_LOGIC_VECTOR(11 DOWNTO 0) := STD_LOGIC_VECTOR(TO_UNSIGNED(3200, 12));
+  CONSTANT CLAIR        : STD_LOGIC_VECTOR(11 DOWNTO 0) := STD_LOGIC_VECTOR(TO_UNSIGNED(400, 12));
+  CONSTANT ENTRE_SEUILS : STD_LOGIC_VECTOR(11 DOWNTO 0) := STD_LOGIC_VECTOR(TO_UNSIGNED(2048, 12));
+  CONSTANT JUSTE_SOUS   : STD_LOGIC_VECTOR(11 DOWNTO 0) := STD_LOGIC_VECTOR(TO_UNSIGNED(1899, 12));
+  CONSTANT JUSTE_DESSUS : STD_LOGIC_VECTOR(11 DOWNTO 0) := STD_LOGIC_VECTOR(TO_UNSIGNED(2201, 12));
 
   SIGNAL clk           : STD_LOGIC := '0';
   SIGNAL rst_b         : STD_LOGIC := '0';
@@ -110,6 +117,18 @@ BEGIN
     verifier(bordure = '1', "bordure retombée avant la fin du maintien");
     attendre(MAINTIEN_SIM);
     verifier(bordure = '0', "bordure toujours active après le maintien");
+
+    -- Trigger de Schmitt sur le capteur centre : entre les deux seuils, la
+    -- couleur précédente est gardée, dans les deux sens.
+    ch_c <= ENTRE_SEUILS; attendre(3);
+    verifier(sol_noir(2) = '1', "hystérésis : noir perdu entre les seuils");
+    ch_c <= JUSTE_SOUS;   attendre(3);
+    verifier(sol_noir(2) = '0', "blanc non détecté sous le seuil bas");
+    ch_c <= ENTRE_SEUILS; attendre(3);
+    verifier(sol_noir(2) = '0', "hystérésis : blanc perdu entre les seuils");
+    ch_c <= JUSTE_DESSUS; attendre(3);
+    verifier(sol_noir(2) = '1', "noir non détecté au-dessus du seuil haut");
+    ch_c <= NOIR;
 
     -- Capteurs infrarouges : '0' = obstacle, détecté après synchronisation.
     verifier(adversaire = '0', "adversaire détecté sans obstacle");

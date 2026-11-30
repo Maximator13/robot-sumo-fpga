@@ -10,8 +10,13 @@
 --                - Les mesures de l'ADC arrivent du domaine 50 MHz : elles
 --                  sont d'abord recopiées dans des registres 500 kHz, pour
 --                  travailler sur des valeurs stables.
---                - Sol : un capteur voit du noir si son code dépasse
---                  SEUIL_NOIR_G (le noir réfléchit peu, le code ADC monte).
+--                - Sol : le noir réfléchit peu, le code ADC monte. Chaque
+--                  capteur passe par un trigger de Schmitt (hystérésis) :
+--                  noir au-dessus de SEUIL_NOIR_G, blanc en dessous de
+--                  SEUIL_BLANC_G, couleur précédente gardée entre les deux.
+--                  Un seuil unique (tout ou rien) faisait osciller la sortie
+--                  quand le capteur est au bord de la ligne, d'où des
+--                  à-coups des moteurs.
 --                - Bordure : '1' dès qu'un des 5 capteurs voit clair (bord
 --                  beige du Dohyo). Un décompteur la maintient à '1' encore
 --                  BORDURE_MAINTIEN_CYCLES_G cycles après le retour au noir :
@@ -31,8 +36,10 @@
 --                code_batterie : code ADC de la batterie (0 à 4095).
 -- Génériques   : BORDURE_MAINTIEN_CYCLES_G : maintien de la bordure en
 --                cycles (150 000 = 300 ms à 500 kHz).
---                SEUIL_NOIR_G : seuil noir / clair en code ADC (2048, à
---                calibrer sur le robot).
+--                SEUIL_NOIR_G, SEUIL_BLANC_G : seuils haut et bas du trigger
+--                de Schmitt en code ADC (2200 et 1900, à calibrer sur le
+--                robot : SEUIL_NOIR_G sous le code du noir le plus clair,
+--                SEUIL_BLANC_G au-dessus du code du blanc le plus sombre).
 --------------------------------------------------------------------------------
 LIBRARY IEEE;
 USE IEEE.STD_LOGIC_1164.ALL;
@@ -41,7 +48,13 @@ USE IEEE.NUMERIC_STD.ALL;
 ENTITY detection_capteurs IS
   GENERIC (
     BORDURE_MAINTIEN_CYCLES_G : NATURAL := 150_000;   -- 300 ms à 500 kHz
-    SEUIL_NOIR_G              : NATURAL := 2048       -- CALIBRATION
+    -- Trigger de Schmitt (CALIBRATION) : deux seuils autour de l'ancien
+    -- seuil unique 2048, écart de 300 codes (environ 0,24 V). Réglé sur la
+    -- piste : 400 codes supprimaient les à-coups mais retardaient les
+    -- capteurs (zigzag) ; 200 codes laissaient des à-coups dans les
+    -- virages serrés.
+    SEUIL_NOIR_G              : NATURAL := 2200;      -- passe au noir au-dessus
+    SEUIL_BLANC_G             : NATURAL := 1900       -- repasse au blanc en dessous
   );
   PORT (
     clk                 : IN  STD_LOGIC;                       -- horloge système 500 kHz
@@ -110,13 +123,22 @@ BEGIN
       centre_droit_reg  <= UNSIGNED(ch_sol_centre_droit);
       droit_reg         <= UNSIGNED(ch_sol_droit);
 
-      -- Couleur du sol sous chaque capteur : '1' = noir.
-      noir := "00000";
-      IF gauche_reg        > SEUIL_NOIR_G THEN noir(4) := '1'; END IF;
-      IF centre_gauche_reg > SEUIL_NOIR_G THEN noir(3) := '1'; END IF;
-      IF centre_reg        > SEUIL_NOIR_G THEN noir(2) := '1'; END IF;
-      IF centre_droit_reg  > SEUIL_NOIR_G THEN noir(1) := '1'; END IF;
-      IF droit_reg         > SEUIL_NOIR_G THEN noir(0) := '1'; END IF;
+      -- Couleur du sol sous chaque capteur, '1' = noir, avec hystérésis
+      -- (trigger de Schmitt) : un capteur passe au noir au-dessus de
+      -- SEUIL_NOIR_G, repasse au blanc en dessous de SEUIL_BLANC_G, et
+      -- garde sa couleur précédente entre les deux. Sur le bord de la
+      -- ligne, la mesure bruitée ne fait donc plus osciller la sortie.
+      noir := sol_noir_reg;
+      IF    gauche_reg        > SEUIL_NOIR_G  THEN noir(4) := '1';
+      ELSIF gauche_reg        < SEUIL_BLANC_G THEN noir(4) := '0'; END IF;
+      IF    centre_gauche_reg > SEUIL_NOIR_G  THEN noir(3) := '1';
+      ELSIF centre_gauche_reg < SEUIL_BLANC_G THEN noir(3) := '0'; END IF;
+      IF    centre_reg        > SEUIL_NOIR_G  THEN noir(2) := '1';
+      ELSIF centre_reg        < SEUIL_BLANC_G THEN noir(2) := '0'; END IF;
+      IF    centre_droit_reg  > SEUIL_NOIR_G  THEN noir(1) := '1';
+      ELSIF centre_droit_reg  < SEUIL_BLANC_G THEN noir(1) := '0'; END IF;
+      IF    droit_reg         > SEUIL_NOIR_G  THEN noir(0) := '1';
+      ELSIF droit_reg         < SEUIL_BLANC_G THEN noir(0) := '0'; END IF;
       sol_noir_reg <= noir;
 
       -- Bordure, calculée sur la même couleur.

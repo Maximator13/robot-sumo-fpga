@@ -246,13 +246,13 @@ BEGIN
     pc_envoie('s');
     WAIT FOR 300 us;
     verifier(led(6 DOWNTO 5) = "10", "LED du mode suiveur éteinte");
-    moteurs('1', '1', 65, 65, "suivi de ligne tout droit");
+    moteurs('1', '1', 72, 72, "suivi de ligne tout droit");
 
     -- Ligne sous le capteur centre gauche : virage doux à gauche.
     voie(2, CLAIR);
     voie(1, NOIR);
     WAIT FOR 300 us;
-    moteurs('1', '1', 30, 65, "virage doux à gauche");
+    moteurs('1', '1', 35, 72, "virage doux à gauche");
 
     ----------------------------------------------------------------------------
     -- 8. Boutons de la DE0-Nano : KEY1 = combat, KEY0 = suiveur, sans PC.

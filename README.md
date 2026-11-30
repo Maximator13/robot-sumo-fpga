@@ -17,7 +17,8 @@ Le FPGA Cyclone IV E (EP4CE22F17C6N) d'une carte Terasic DE0-Nano pilote un robo
 - Horloge système de 500 kHz obtenue par division de l'oscillateur 50 MHz.
 - Lecture en boucle des 8 voies de l'ADC128S022 (batterie et 5 capteurs de sol) par l'IP « ADC Controller for DE-series Boards ».
 - Machine à états du combat conforme au diagramme du cahier des charges (6 états).
-- Machine à états du suivi de ligne : correction par paliers, gestion des virages serrés et des angles droits, demi-tour aux extrémités, arrêt après 4 extrémités.
+- Machine à états du suivi de ligne : correction par paliers, roue intérieure arrêtée en virage serré (aucune marche arrière tant que la ligne est vue), lignes voisines ignorées, pivot sur place quand la ligne est perdue, angles droits, demi-tour aux extrémités, arrêt après 4 extrémités.
+- Capteurs de sol avec hystérésis (trigger de Schmitt) : deux seuils noir / blanc, pas d'oscillation au bord de la ligne.
 - Choix du mode sans PC : KEY0 = suiveur, KEY1 = combat (boutons synchronisés par 2 bascules).
 - Commande des moteurs par PWM 5 kHz sur les entrées ENABLE du pont en H L293D.
 - Surveillance de la batterie : LED7 en PWM proportionnelle à la tension (10 % à 7,2 V, 100 % à 9 V) ; sous 7,2 V, LED7 clignote à 1 Hz et les moteurs sont arrêtés.
@@ -39,7 +40,7 @@ PC ◄─ UART_TX ◄─ message_demarrage
 | `circuit_reset` | 50 MHz | Reset général de 1 ms, BP1 synchronisé par 2 bascules |
 | `diviseur_frequence` | 50 MHz | Horloge système 500 kHz (division par 100) |
 | `adc_ctrl` (IP) | 50 MHz | Lecture SPI des 8 voies de l'ADC (SCLK 3,125 MHz) |
-| `detection_capteurs` | 500 kHz | Seuil noir / clair, signal de bordure, détection de l'adversaire (capteurs IR synchronisés) |
+| `detection_capteurs` | 500 kHz | Noir / clair avec hystérésis (trigger de Schmitt), signal de bordure, détection de l'adversaire (capteurs IR synchronisés) |
 | `batterie_monitor` | 500 kHz | LED7 (PWM ou clignotement), détection de batterie vide |
 | `UART_RX`, `UART_TX` | 500 kHz | Réception et émission série |
 | `message_demarrage` | 500 kHz | Envoi de `Robot PRET !\n\r` après chaque reset |
@@ -75,7 +76,7 @@ Le détail (schéma des blocs, machines à états, ressources) est dans [`livrab
 2. Lancer la compilation complète (Processing > Start Compilation).
 3. Résultat attendu : 0 erreur, aucun latch, toutes les marges de timing positives. Les broches sont visibles dans Assignments > Pin Planner.
 
-Ressources utilisées : 814 éléments logiques sur 22 320 (4 %), 519 registres, 24 broches.
+Ressources utilisées : 820 éléments logiques sur 22 320 (4 %), 519 registres, 24 broches.
 
 ## Simuler
 
@@ -107,10 +108,10 @@ Chaque module garde ses propres constantes, documentées en tête de fichier (pa
 
 | Constante (fichier) | Valeur par défaut | Réglage |
 |---|---|---|
-| `SEUIL_NOIR_G` (`detection_capteurs`) | 2048 | LED0 à LED4 allumées sur noir et sur le gris des lignes de départ, éteintes sur la bordure beige et sur le blanc |
+| `SEUIL_NOIR_G`, `SEUIL_BLANC_G` (`detection_capteurs`) | 2200, 1900 | Seuils haut et bas du trigger de Schmitt : LED0 à LED4 allumées sur noir, éteintes sur la bordure beige et sur le blanc ; zone trop large = zigzag, trop étroite = à-coups |
 | `DIR_AVANT_GAUCHE`, `DIR_AVANT_DROIT` (`robot_sumo_top`) | '1', '1' | En recherche, la roue gauche doit avancer et la droite reculer ; inverser la constante de la roue fautive |
 | `VITESSE_*` (`fsm_combat`) | 100 / 40 / 70 % | Attaque, recherche, recul |
-| `VITESSE_*` (`suiveur_ligne`) | 65 / 45 / 30 % | Suivi en ligne droite ; roue intérieure en correction légère, en virage (arrêtée en virage serré) |
+| `VITESSE_*` (`suiveur_ligne`) | 72 / 50 / 35 %, pivot 75 % | Suivi en ligne droite ; roue intérieure en correction légère, en virage (arrêtée en virage serré) ; pivot sur place (ligne perdue, demi-tour) |
 | `BORDURE_MAINTIEN_CYCLES_G` (`robot_sumo_top`) | 150 000 (300 ms) | Durée du recul après détection de la bordure |
 | `FIN_LIGNE_CYCLES_G` (`robot_sumo_top`) | 100 000 (200 ms) | Durée de blanc considérée comme une extrémité de ligne, à ajuster sur la piste EMA |
 
