@@ -8,14 +8,15 @@
 -- Principe     : Machine à états de Moore (style du cours, chapitre 16) qui
 --                envoie les 14 octets un par un :
 --                - ATTENTE_UART_LIBRE : attend que l'émetteur soit au repos
---                  (tx_actif = '0'), puis passe à l'octet suivant ou termine ;
+--                  (tx_actif = '0') pour envoyer l'octet suivant ; une fois
+--                  les 14 octets partis, la machine reste dans cet état
+--                  jusqu'au prochain reset ;
 --                - EMISSION : tx_dv = '1' pendant un seul cycle, l'émetteur
 --                  prend l'octet ;
 --                - ATTENTE_DEBUT : attend le début de la trame (tx_actif =
---                  '1'), puis passe à l'octet suivant ;
---                - TERMINE : message envoyé, plus rien jusqu'au prochain reset.
+--                  '1'), puis passe à l'octet suivant.
 --                Le message est rangé dans un tableau de constantes ; "rang"
---                désigne l'octet à envoyer.
+--                désigne l'octet à envoyer (rang = 14 : message terminé).
 -- Entrées      : clk      : horloge système 500 kHz.
 --                rst_b    : reset asynchrone actif à '0' (message renvoyé).
 --                tx_actif : o_TX_Active de UART_TX, '1' pendant une trame.
@@ -49,7 +50,7 @@ ARCHITECTURE message_demarrage_arch OF message_demarrage IS
   );
 
   -- États de la machine d'envoi (codage laissé au synthétiseur).
-  TYPE t_etat_message IS (ATTENTE_UART_LIBRE, EMISSION, ATTENTE_DEBUT, TERMINE);
+  TYPE t_etat_message IS (ATTENTE_UART_LIBRE, EMISSION, ATTENTE_DEBUT);
   SIGNAL etat : t_etat_message;
 
   -- Rang de l'octet à envoyer (NB_OCTETS = tout est parti).
@@ -67,13 +68,11 @@ BEGIN
       CASE etat IS
 
         WHEN ATTENTE_UART_LIBRE =>
-          -- Émetteur au repos : octet suivant, ou fin du message.
-          IF tx_actif = '0' THEN
-            IF rang = NB_OCTETS THEN
-              etat <= TERMINE;
-            ELSE
-              etat <= EMISSION;
-            END IF;
+          -- Émetteur au repos et message pas fini : octet suivant. Une fois
+          -- les 14 octets partis (rang = NB_OCTETS), on reste ici jusqu'au
+          -- prochain reset.
+          IF tx_actif = '0' AND rang < NB_OCTETS THEN
+            etat <= EMISSION;
           END IF;
 
         WHEN EMISSION =>
@@ -86,10 +85,6 @@ BEGIN
             rang <= rang + 1;
             etat <= ATTENTE_UART_LIBRE;
           END IF;
-
-        WHEN TERMINE =>
-          -- Message envoyé : on reste ici jusqu'au prochain reset.
-          etat <= TERMINE;
 
       END CASE;
     END IF;

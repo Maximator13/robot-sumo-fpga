@@ -75,7 +75,7 @@ Le détail (schéma des blocs, machines à états, ressources) est dans [`livrab
 2. Lancer la compilation complète (Processing > Start Compilation).
 3. Résultat attendu : 0 erreur, aucun latch, toutes les marges de timing positives. Les broches sont visibles dans Assignments > Pin Planner.
 
-Ressources utilisées : 815 éléments logiques sur 22 320 (4 %), 519 registres, 24 broches.
+Ressources utilisées : 814 éléments logiques sur 22 320 (4 %), 519 registres, 24 broches.
 
 ## Simuler
 
