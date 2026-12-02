@@ -19,13 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
---------------------------------------------------------------------------------
-Exceptions (fichiers qui ne sont pas couverts par la licence ci-dessus) :
-
-- src/UART_RX.vhd et src/UART_TX.vhd : code fourni par l'enseignant, issu de
-  nandland.com ; seuls les commentaires ont été ajoutés. Ils restent soumis
-  aux conditions de leur auteur d'origine.
-- ip/ : fichiers générés par Intel Quartus Prime (IP « ADC Controller for
-  DE-series Boards », University Program). Ils restent soumis aux conditions
-  de licence d'Intel.
