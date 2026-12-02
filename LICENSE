@@ -1,0 +1,31 @@
+MIT License
+
+Copyright (c) 2026 Contributeurs du projet robot-sumo-fpga (Maximator13, zubulmuk92)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+Exceptions (fichiers qui ne sont pas couverts par la licence ci-dessus) :
+
+- src/UART_RX.vhd et src/UART_TX.vhd : code fourni par l'enseignant, issu de
+  nandland.com ; seuls les commentaires ont été ajoutés. Ils restent soumis
+  aux conditions de leur auteur d'origine.
+- ip/ : fichiers générés par Intel Quartus Prime (IP « ADC Controller for
+  DE-series Boards », University Program). Ils restent soumis aux conditions
+  de licence d'Intel.

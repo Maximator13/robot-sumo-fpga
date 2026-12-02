@@ -1,5 +1,7 @@
 # Robot SUMO sur FPGA (DE0-Nano, Cyclone IV)
 
+[![Version](https://img.shields.io/github/v/release/Maximator13/robot-sumo-fpga?label=version)](https://github.com/Maximator13/robot-sumo-fpga/releases) [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE) ![VHDL](https://img.shields.io/badge/VHDL-93-informational) ![Quartus](https://img.shields.io/badge/Quartus%20Prime%20Lite-20.1-0071c5)
+
 Projet du cours « Circuits logiques programmables (FPGA) / VHDL », MKX 3A, IMT Mines Alès.
 
 Le FPGA Cyclone IV E (EP4CE22F17C6N) d'une carte Terasic DE0-Nano pilote un robot mini-sumo dans deux modes, choisis depuis un PC par liaison série ou directement avec les boutons de la carte :
@@ -63,6 +65,7 @@ Le détail (schéma des blocs, machines à états, ressources) est dans [`livrab
 | `constraints/` | Contraintes temporelles (`robot_sumo.sdc`) |
 | `quartus/` | Projet Quartus (`robot_sumo.qpf`, `robot_sumo.qsf`) et fichiers de programmation `.sof` / `.jic` |
 | `livrables/` | Document d'architecture (HTML et PDF) |
+| `.github/` | Modèles d'issue (essai sur piste) et de pull request |
 
 ## Prérequis
 
@@ -122,3 +125,20 @@ Chaque module garde ses propres constantes, documentées en tête de fichier (pa
 - ADC128S022 (8 voies, 12 bits, SPI) intégré à la DE0-Nano.
 - Pont en H L293D, capteurs de sol QRD1114, capteurs d'obstacle PNA4602, module USB/série FT232R.
 - Alimentation : 6 piles AA (9 V nominal).
+
+## Versions
+
+Chaque version validée sur piste porte un tag et une [release](https://github.com/Maximator13/robot-sumo-fpga/releases) qui contient le `.jic` prêt à programmer. Le détail des changements est dans [`CHANGELOG.md`](CHANGELOG.md).
+
+| Version | Date | Validée sur |
+|---|---|---|
+| [v2.0.0](https://github.com/Maximator13/robot-sumo-fpga/releases/tag/v2.0.0) | 30/11/2026 | piste à chemins serrés (version actuelle du robot) |
+| [v1.0.0](https://github.com/Maximator13/robot-sumo-fpga/releases/tag/v1.0.0) | 27/11/2026 | ancienne piste |
+
+## Contribuer
+
+Les règles (branches, un seul changement par essai sur piste, en-têtes VHDL, vérifications avant commit) sont dans [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Licence
+
+Code sous licence [MIT](LICENSE), sauf `src/UART_RX.vhd` et `src/UART_TX.vhd` (code fourni par l'enseignant, issu de nandland.com) et les fichiers générés de l'IP dans `ip/` (Intel).
