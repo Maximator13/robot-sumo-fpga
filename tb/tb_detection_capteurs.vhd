@@ -26,6 +26,7 @@ END ENTITY tb_detection_capteurs;
 ARCHITECTURE tb_detection_capteurs_arch OF tb_detection_capteurs IS
 
   CONSTANT MAINTIEN_SIM : NATURAL := 20;   -- maintien de la bordure (40 µs)
+  CONSTANT ADV_SIM      : NATURAL := 10;   -- maintien de l'adversaire (20 µs)
   -- Codes ADC : noir au-dessus du seuil haut (2200), clair sous le seuil
   -- bas (1900) ; ENTRE_SEUILS est dans la zone d'hystérésis.
   CONSTANT NOIR         : STD_LOGIC_VECTOR(11 DOWNTO 0) := STD_LOGIC_VECTOR(TO_UNSIGNED(3200, 12));
@@ -41,21 +42,21 @@ ARCHITECTURE tb_detection_capteurs_arch OF tb_detection_capteurs IS
   SIGNAL ir_g_b, ir_d_b : STD_LOGIC := '1';
   SIGNAL sol_noir      : STD_LOGIC_VECTOR(4 DOWNTO 0);
   SIGNAL bordure       : STD_LOGIC;
-  SIGNAL adversaire    : STD_LOGIC;
+  SIGNAL adv_g, adv_d  : STD_LOGIC;
   SIGNAL code_batterie : UNSIGNED(11 DOWNTO 0);
   SIGNAL fin_simu      : BOOLEAN := FALSE;
 
 BEGIN
 
   u_detection : ENTITY WORK.detection_capteurs
-    GENERIC MAP (BORDURE_MAINTIEN_CYCLES_G => MAINTIEN_SIM)
+    GENERIC MAP (BORDURE_MAINTIEN_CYCLES_G => MAINTIEN_SIM, ADV_MAINTIEN_CYCLES_G => ADV_SIM)
     PORT MAP (clk => clk, rst_b => rst_b,
               ch_batterie => ch_bat, ch_sol_centre_gauche => ch_cg,
               ch_sol_centre => ch_c, ch_sol_centre_droit => ch_cd,
               ch_sol_gauche => ch_g, ch_sol_droit => ch_d,
               ir_gauche_b => ir_g_b, ir_droit_b => ir_d_b,
               sol_noir => sol_noir, bordure => bordure,
-              adversaire => adversaire, code_batterie => code_batterie);
+              adv_gauche => adv_g, adv_droit => adv_d, code_batterie => code_batterie);
 
   horloge : PROCESS
   BEGIN
@@ -131,13 +132,15 @@ BEGIN
     ch_c <= NOIR;
 
     -- Capteurs infrarouges : '0' = obstacle, détecté après synchronisation.
-    verifier(adversaire = '0', "adversaire détecté sans obstacle");
+    verifier(adv_g = '0' AND adv_d = '0', "adversaire détecté sans obstacle");
     ir_g_b <= '0'; attendre(3);
-    verifier(adversaire = '1', "adversaire non détecté par le capteur gauche");
+    verifier(adv_g = '1' AND adv_d = '0', "obstacle à gauche mal détecté");
     ir_g_b <= '1'; attendre(3);
-    verifier(adversaire = '0', "adversaire encore détecté après disparition");
+    verifier(adv_g = '1', "maintien : détection gauche perdue trop tôt");
+    attendre(ADV_SIM + 2);
+    verifier(adv_g = '0' AND adv_d = '0', "adversaire encore détecté après le maintien");
     ir_d_b <= '0'; attendre(3);
-    verifier(adversaire = '1', "adversaire non détecté par le capteur droit");
+    verifier(adv_g = '0' AND adv_d = '1', "obstacle à droite mal détecté");
 
     IF nb_echecs = 0 THEN
       REPORT "TEST OK : tb_detection_capteurs (" & INTEGER'IMAGE(nb_controles) & " controles)" SEVERITY NOTE;

@@ -36,12 +36,12 @@
 
 <h2>1. Fonctions réalisées</h2>
 <ul>
-  <li><b>Démarrage</b> : à la mise sous tension (et après chaque appui sur BP1), reset de 1 ms puis envoi au PC du message <code>Robot PRET !\n\r</code> par la liaison série (9600 bauds, 8 bits, sans parité, 1 stop), puis attente d'une commande.</li>
+  <li><b>Démarrage</b> : à la mise sous tension (et après chaque appui sur BP1 d'au moins 10 ms : un parasite sur le fil du bouton ne relance pas le robot), reset de 1 ms puis envoi au PC du message <code>Robot PRET !\n\r</code> par la liaison série (9600 bauds, 8 bits, sans parité, 1 stop), puis attente d'une commande.</li>
   <li><b>Choix du mode</b> par le PC : <code>c</code> = combat SUMO, <code>s</code> = suiveur de ligne (course EMA) ; ou sans PC, par les boutons de la DE0-Nano : <b>KEY0</b> = suiveur de ligne, <b>KEY1</b> = combat. Un caractère reçu est prioritaire sur les boutons ; les autres caractères, ou les deux boutons appuyés ensemble, ne changent rien. Le mode peut être changé à tout moment.</li>
-  <li><b>Combat SUMO</b> : machine à états imposée (§6.3 du cahier des charges) : attente de 5 s, recherche de l'adversaire en tournant sur place, attaque, évitement de la bordure du Dohyo, arrêt définitif si la batterie est vide.</li>
-  <li><b>Suiveur de ligne</b> : suivi de la ligne noire par 5 capteurs de sol avec une correction progressive en 4 paliers (72, 50, 35, 0 % sur la roue intérieure), aucune marche arrière tant que la ligne est vue (roue intérieure arrêtée en virage serré), lignes voisines ignorées, pivot sur place à 75 % quand la ligne est perdue, angles droits reconnus (pivot du bon côté), demi-tour à chaque extrémité du circuit ouvert, arrêt après 2 allers/retours (4 extrémités).</li>
+  <li><b>Combat SUMO</b> : machine à états imposée (§6.3 du cahier des charges) : attente de 5 s ; recherche de l'adversaire en longs arcs de cercle (trajet en S) ; attaque (visée vers l'adversaire vu d'un seul capteur IR, puis charge avec accélération exponentielle, et « bélier » : recul puis nouvelle charge quand le robot est bloqué) ; évitement de la bordure du Dohyo (pause, recul, pivot vers le centre) ; arrêt définitif si la batterie est vide. Cette partie est encore en essai sur le Dohyo.</li>
+  <li><b>Suiveur de ligne</b> : suivi de la ligne noire par 5 capteurs de sol, 80 % en ligne droite, avec une correction progressive en 4 paliers (56 ou 50, 35, 0 % sur la roue intérieure), aucune marche arrière tant que la ligne est vue (roue intérieure arrêtée en virage serré), lignes voisines ignorées, pivot sur place à 75 % quand la ligne est perdue, angles droits reconnus (pivot du bon côté), demi-tour à chaque extrémité du circuit ouvert, arrêt après 2 allers/retours (4 extrémités).</li>
   <li><b>Capteurs de sol</b> : trigger de Schmitt (hystérésis) sur chaque capteur : noir au-dessus de 2200, blanc en dessous de 1900, couleur précédente gardée entre les deux. Pas d'oscillation quand un capteur est au bord de la ligne.</li>
-  <li><b>Batterie</b> : LED7 commandée en PWM, rapport cyclique proportionnel à la tension (100 % à 9 V, 10 % à 7,2 V) ; sous 7,2 V pendant 1 s, LED7 clignote à 1 Hz et les moteurs sont arrêtés.</li>
+  <li><b>Batterie</b> : LED7 commandée en PWM, rapport cyclique proportionnel à la tension (100 % à 9 V, 10 % à 7,2 V) ; batterie vide (sous 7,2 V moteurs arrêtés, sous 6,0 V moteurs en marche, pendant 1 s) : LED7 clignote à 1 Hz et les moteurs sont arrêtés. Le seuil de 6,0 V tolère la chute de tension due au courant des moteurs pendant une poussée.</li>
   <li><b>Contraintes respectées</b> : circuit de reset de 1 ms (§6.1), horloge système de 500 kHz issue d'un diviseur (§6.2), PWM moteurs à 5 kHz (§6), émetteur et récepteur série fournis (UART_TX, UART_RX, §5), utilisés sans modification de leur logique.</li>
 </ul>
 
@@ -354,7 +354,7 @@
   </g>
   <g text-anchor="middle" font-size="11" fill="#555">
     <text x="355" y="238">(adc_ctrl)</text><text x="355" y="256">6 voies × 12 bits</text>
-    <text x="600" y="255">trigger de Schmitt,</text><text x="600" y="270">bordure, adversaire</text>
+    <text x="600" y="255">trigger de Schmitt,</text><text x="600" y="270">bordure, adversaire g/d</text>
     <text x="600" y="444">LED7 en PWM, 1 Hz si vide</text>
     <text x="860" y="202">FSM imposée (§6.3)</text><text x="860" y="218">6 états</text>
     <text x="860" y="342">4 paliers, angles droits,</text><text x="860" y="358">demi-tours, 6 états</text>
@@ -431,7 +431,7 @@
     <text x="426" y="235">CH3 centre d.</text><text x="426" y="265">CH4 gauche</text><text x="426" y="295">CH5 droit</text>
   </g>
   <path d="M680,150 L778,150" stroke="#333" fill="none" marker-end="url(#oa)"/>
-  <text x="688" y="144" font-size="11">adversaire</text>
+  <text x="688" y="144" font-size="11">adv_gauche, adv_droit</text>
   <path d="M680,180 L778,180" stroke="#333" fill="none" marker-end="url(#oa)"/>
   <text x="688" y="174" font-size="11">bordure</text>
   <path d="M680,300 L778,300" stroke="#2f6fd0" fill="none" marker-end="url(#ob)"/>
@@ -619,7 +619,7 @@
   </g>
   <g text-anchor="middle" font-size="11" fill="#555">
     <text x="355" y="238">(adc_ctrl)</text><text x="355" y="256">6 voies × 12 bits</text>
-    <text x="600" y="255">trigger de Schmitt,</text><text x="600" y="270">bordure, adversaire</text>
+    <text x="600" y="255">trigger de Schmitt,</text><text x="600" y="270">bordure, adversaire g/d</text>
     <text x="600" y="444">LED7 en PWM, 1 Hz si vide</text>
     <text x="860" y="202">FSM imposée (§6.3)</text><text x="860" y="218">6 états</text>
     <text x="860" y="342">4 paliers, angles droits,</text><text x="860" y="358">demi-tours, 6 états</text>
@@ -711,7 +711,7 @@
     <text x="860" y="376">codage one-hot : 6 bascules</text>
   </g>
   <path d="M680,150 L778,150" stroke="#333" fill="none" marker-end="url(#oad)"/>
-  <text x="688" y="144" font-size="11">adversaire (1)</text>
+  <text x="688" y="144" font-size="11">adv_gauche, adv_droit (1+1)</text>
   <path d="M680,180 L778,180" stroke="#333" fill="none" marker-end="url(#oad)"/>
   <text x="688" y="174" font-size="11">bordure (1)</text>
   <path d="M680,300 L778,300" stroke="#2f6fd0" fill="none" marker-end="url(#obd)"/>
@@ -874,11 +874,11 @@
 <p>Chaque bloc est dessiné avec les ports de sa déclaration <code>COMPONENT</code> dans <code>robot_sumo_top.vhd</code> (entrées à gauche, sorties à droite), le type VHDL de chaque port et les génériques avec la valeur passée par le top-level.</p>
 <div class="figure">
 <!--GEN:symboles-->
-<svg viewBox="0 0 1500 926" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
+<svg viewBox="0 0 1500 990" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
   <text x="278.0" y="23" text-anchor="middle" font-weight="bold" font-size="13.5">circuit_reset</text>
   <text x="278.0" y="37" text-anchor="middle" font-size="10.5" fill="#555">u_circuit_reset · 50 MHz</text>
   <rect x="166" y="44" width="224" height="63" fill="#eef5ec" stroke="#333" stroke-width="1.3"/>
-  <text x="278.0" y="57" text-anchor="middle" font-size="9.5" fill="#b8860b">RESET_CYCLES_G = 50 000 (1 ms)</text>
+  <text x="278.0" y="57" text-anchor="middle" font-size="9.5" fill="#b8860b">RESET_CYCLES_G 1 ms, APPUI_CYCLES_G 10 ms</text>
   <path d="M166,63 L390,63" stroke="#d9c79b" stroke-dasharray="3 2"/>
   <path d="M136,77 L166,77" stroke="#333" stroke-width="1.2"/>
   <text x="132" y="81" text-anchor="end" font-size="11">clk_in</text>
@@ -973,7 +973,7 @@
   <text x="278.0" y="329" text-anchor="middle" font-weight="bold" font-size="13.5">detection_capteurs</text>
   <text x="278.0" y="343" text-anchor="middle" font-size="10.5" fill="#555">u_detection_capteurs · 500 kHz</text>
   <rect x="166" y="350" width="224" height="220" fill="#fff" stroke="#333" stroke-width="1.3"/>
-  <text x="278.0" y="363" text-anchor="middle" font-size="9.5" fill="#b8860b">BORDURE_MAINTIEN_CYCLES_G = 150 000 (300 ms)</text>
+  <text x="278.0" y="363" text-anchor="middle" font-size="9.5" fill="#b8860b">maintien bordure 300 ms, adversaire 100 ms</text>
   <text x="278.0" y="376" text-anchor="middle" font-size="9.5" fill="#b8860b">SEUIL_NOIR_G / _BLANC_G = 2200 / 1900</text>
   <path d="M166,382 L390,382" stroke="#d9c79b" stroke-dasharray="3 2"/>
   <path d="M136,396 L166,396" stroke="#333" stroke-width="1.2"/>
@@ -1028,16 +1028,19 @@
   <text x="424" y="418" font-size="11">bordure</text>
   <text x="385" y="417.5" text-anchor="end" font-size="9.5" fill="#555">std_logic</text>
   <path d="M390,432 L420,432" stroke="#333" stroke-width="1.2"/>
-  <text x="424" y="436" font-size="11">adversaire</text>
+  <text x="424" y="436" font-size="11">adv_gauche</text>
   <text x="385" y="435.5" text-anchor="end" font-size="9.5" fill="#555">std_logic</text>
-  <path d="M390,450 L420,450" stroke="#2f6fd0" stroke-width="2.6"/>
-  <text x="424" y="454" font-size="11">code_batterie</text>
-  <text x="385" y="453.5" text-anchor="end" font-size="9.5" fill="#555">unsigned(11:0)</text>
-  <path d="M401,456 L409,444" stroke="#2f6fd0"/>
-  <text x="410" y="445" font-size="9" fill="#2f6fd0">12</text>
+  <path d="M390,450 L420,450" stroke="#333" stroke-width="1.2"/>
+  <text x="424" y="454" font-size="11">adv_droit</text>
+  <text x="385" y="453.5" text-anchor="end" font-size="9.5" fill="#555">std_logic</text>
+  <path d="M390,468 L420,468" stroke="#2f6fd0" stroke-width="2.6"/>
+  <text x="424" y="472" font-size="11">code_batterie</text>
+  <text x="385" y="471.5" text-anchor="end" font-size="9.5" fill="#555">unsigned(11:0)</text>
+  <path d="M401,474 L409,462" stroke="#2f6fd0"/>
+  <text x="410" y="463" font-size="9" fill="#2f6fd0">12</text>
   <text x="770.0" y="329" text-anchor="middle" font-weight="bold" font-size="13.5">batterie_monitor</text>
   <text x="770.0" y="343" text-anchor="middle" font-size="10.5" fill="#555">u_batterie_monitor · 500 kHz</text>
-  <rect x="658" y="350" width="224" height="94" fill="#fff" stroke="#333" stroke-width="1.3"/>
+  <rect x="658" y="350" width="224" height="112" fill="#fff" stroke="#333" stroke-width="1.3"/>
   <text x="770.0" y="363" text-anchor="middle" font-size="9.5" fill="#b8860b">CLIGNO_DEMI_CYCLES_G = 250 000 (0,5 s)</text>
   <text x="770.0" y="376" text-anchor="middle" font-size="9.5" fill="#b8860b">FILTRE_BATT_CYCLES_G = 500 000 (1 s)</text>
   <path d="M658,382 L882,382" stroke="#d9c79b" stroke-dasharray="3 2"/>
@@ -1053,6 +1056,9 @@
   <text x="663" y="435.5" font-size="9.5" fill="#555">unsigned(11:0)</text>
   <path d="M639,438 L647,426" stroke="#2f6fd0"/>
   <text x="648" y="427" font-size="9" fill="#2f6fd0">12</text>
+  <path d="M628,450 L658,450" stroke="#333" stroke-width="1.2"/>
+  <text x="624" y="454" text-anchor="end" font-size="11">moteurs_actifs</text>
+  <text x="663" y="453.5" font-size="9.5" fill="#555">std_logic</text>
   <path d="M882,396 L912,396" stroke="#333" stroke-width="1.2"/>
   <text x="916" y="400" font-size="11">led7</text>
   <text x="877" y="399.5" text-anchor="end" font-size="9.5" fill="#555">std_logic</text>
@@ -1182,8 +1188,8 @@
   <text x="385" y="841.5" text-anchor="end" font-size="9.5" fill="#555">std_logic</text>
   <text x="770.0" y="766" text-anchor="middle" font-weight="bold" font-size="13.5">fsm_combat</text>
   <text x="770.0" y="780" text-anchor="middle" font-size="10.5" fill="#555">u_fsm_combat · 500 kHz</text>
-  <rect x="658" y="787" width="224" height="135" fill="#fff3dc" stroke="#333" stroke-width="1.3"/>
-  <text x="770.0" y="800" text-anchor="middle" font-size="9.5" fill="#b8860b">ATTENTE_CYCLES_G = 2 500 000 (5 s)</text>
+  <rect x="658" y="787" width="224" height="189" fill="#fff3dc" stroke="#333" stroke-width="1.3"/>
+  <text x="770.0" y="800" text-anchor="middle" font-size="9.5" fill="#b8860b">ATTENTE 5 s, PIVOT 300 ms, FREIN 50 ms</text>
   <path d="M658,806 L882,806" stroke="#d9c79b" stroke-dasharray="3 2"/>
   <path d="M628,820 L658,820" stroke="#333" stroke-width="1.2"/>
   <text x="624" y="824" text-anchor="end" font-size="11">clk</text>
@@ -1196,14 +1202,27 @@
   <text x="624" y="860" text-anchor="end" font-size="11">actif</text>
   <text x="663" y="859.5" font-size="9.5" fill="#555">std_logic</text>
   <path d="M628,874 L658,874" stroke="#333" stroke-width="1.2"/>
-  <text x="624" y="878" text-anchor="end" font-size="11">adversaire</text>
+  <text x="624" y="878" text-anchor="end" font-size="11">adv_gauche</text>
   <text x="663" y="877.5" font-size="9.5" fill="#555">std_logic</text>
   <path d="M628,892 L658,892" stroke="#333" stroke-width="1.2"/>
-  <text x="624" y="896" text-anchor="end" font-size="11">bordure</text>
+  <text x="624" y="896" text-anchor="end" font-size="11">adv_droit</text>
   <text x="663" y="895.5" font-size="9.5" fill="#555">std_logic</text>
   <path d="M628,910 L658,910" stroke="#333" stroke-width="1.2"/>
-  <text x="624" y="914" text-anchor="end" font-size="11">batt_vide</text>
+  <text x="624" y="914" text-anchor="end" font-size="11">bordure</text>
   <text x="663" y="913.5" font-size="9.5" fill="#555">std_logic</text>
+  <path d="M628,928 L658,928" stroke="#2f6fd0" stroke-width="2.6"/>
+  <text x="624" y="932" text-anchor="end" font-size="11">sol_noir</text>
+  <text x="663" y="931.5" font-size="9.5" fill="#555">slv(4:0)</text>
+  <path d="M639,934 L647,922" stroke="#2f6fd0"/>
+  <text x="648" y="923" font-size="9" fill="#2f6fd0">5</text>
+  <path d="M628,946 L658,946" stroke="#333" stroke-width="1.2"/>
+  <text x="624" y="950" text-anchor="end" font-size="11">batt_vide</text>
+  <text x="663" y="949.5" font-size="9.5" fill="#555">std_logic</text>
+  <path d="M628,964 L658,964" stroke="#2f6fd0" stroke-width="2.6"/>
+  <text x="624" y="968" text-anchor="end" font-size="11">code_batterie</text>
+  <text x="663" y="967.5" font-size="9.5" fill="#555">unsigned(11:0)</text>
+  <path d="M639,970 L647,958" stroke="#2f6fd0"/>
+  <text x="648" y="959" font-size="9" fill="#2f6fd0">12</text>
   <path d="M882,820 L912,820" stroke="#333" stroke-width="1.2"/>
   <text x="916" y="824" font-size="11">avance_gauche</text>
   <text x="877" y="823.5" text-anchor="end" font-size="9.5" fill="#555">std_logic</text>
@@ -1270,16 +1289,17 @@
 <p>Tous les signaux déclarés dans l'architecture de <code>robot_sumo_top</code>, avec leur type exact, leur largeur, leur producteur et leurs consommateurs. Tous changent sur front montant de l'horloge indiquée (sorties de bascules), sauf les signaux marqués « combinatoire ».</p>
 <table class="long">
 <tr><th>Signal</th><th>Type VHDL</th><th>Bits</th><th>Source → destination(s)</th><th>Horloge</th><th>Codage, signification</th></tr>
-<tr><td><code>s_rst_b</code></td><td>STD_LOGIC</td><td>1</td><td>circuit_reset → tous les blocs</td><td>50 MHz</td><td>'0' = reset (1 ms après la mise sous tension ou le relâchement de BP1). Reset asynchrone dans tous les blocs.</td></tr>
+<tr><td><code>s_rst_b</code></td><td>STD_LOGIC</td><td>1</td><td>circuit_reset → tous les blocs</td><td>50 MHz</td><td>'0' = reset (1 ms après la mise sous tension ou le relâchement de BP1, appui d'au moins 10 ms). Reset asynchrone dans tous les blocs.</td></tr>
 <tr><td><code>s_rst_adc</code></td><td>STD_LOGIC</td><td>1</td><td>NOT s_rst_b → adc_ctrl (RESET)</td><td>combinatoire</td><td>'1' = reset : l'IP a un reset actif haut.</td></tr>
 <tr><td><code>s_clk_500k</code></td><td>STD_LOGIC</td><td>1</td><td>diviseur_frequence → tous les blocs du domaine 500 kHz</td><td>horloge</td><td>500 kHz, rapport cyclique 50 % (50 périodes de 50 MHz à '1', 50 à '0'), période 2 µs. Déclarée en horloge générée dans le .sdc.</td></tr>
 <tr><td><code>s_ch0</code> à <code>s_ch5</code></td><td>STD_LOGIC_VECTOR(11 DOWNTO 0)</td><td>6 × 12</td><td>adc_ctrl → detection_capteurs</td><td>50 MHz</td><td>Code ADC non signé 0 à 4095 pour 0 à 3,3 V (1 LSB = 3,3 / 4096 ≈ 0,81 mV). CH0 batterie, CH1 centre gauche, CH2 centre, CH3 centre droit, CH4 gauche, CH5 droit. CH6, CH7 : OPEN.</td></tr>
-<tr><td><code>s_sol_noir</code></td><td>STD_LOGIC_VECTOR(4 DOWNTO 0)</td><td>5</td><td>detection_capteurs → suiveur_ligne, led(4..0)</td><td>500 kHz</td><td>Bit à '1' = capteur sur noir : passe à '1' au-dessus de 2200, à '0' sous 1900, inchangé entre les deux (hystérésis). Bit 4 gauche, 3 centre gauche, 2 centre, 1 centre droit, 0 droit.</td></tr>
+<tr><td><code>s_sol_noir</code></td><td>STD_LOGIC_VECTOR(4 DOWNTO 0)</td><td>5</td><td>detection_capteurs → suiveur_ligne, fsm_combat (côté du bord), led(4..0)</td><td>500 kHz</td><td>Bit à '1' = capteur sur noir : passe à '1' au-dessus de 2200, à '0' sous 1900, inchangé entre les deux (hystérésis). Bit 4 gauche, 3 centre gauche, 2 centre, 1 centre droit, 0 droit.</td></tr>
 <tr><td><code>s_bordure</code></td><td>STD_LOGIC</td><td>1</td><td>detection_capteurs → fsm_combat</td><td>500 kHz</td><td>'1' = au moins un capteur voit clair (bord du Dohyo), maintenu 300 ms après le retour sur noir ; '1' pendant le reset.</td></tr>
-<tr><td><code>s_adversaire</code></td><td>STD_LOGIC</td><td>1</td><td>detection_capteurs → fsm_combat</td><td>500 kHz</td><td>'1' = au moins un capteur IR voit l'adversaire (OU des deux entrées actives à '0', après synchronisation).</td></tr>
-<tr><td><code>s_code_batterie</code></td><td>UNSIGNED(11 DOWNTO 0)</td><td>12</td><td>detection_capteurs → batterie_monitor</td><td>500 kHz</td><td>Code de CH0 = (Vbat − 0,7 V) / 3 × 4095 / 3,3 : 2689 ≈ 7,2 V, 3434 ≈ 9 V.</td></tr>
+<tr><td><code>s_adv_gauche</code>, <code>s_adv_droit</code></td><td>STD_LOGIC</td><td>2 × 1</td><td>detection_capteurs → fsm_combat</td><td>500 kHz</td><td>'1' = le capteur IR de ce côté voit l'adversaire (entrée active à '0', après synchronisation), maintenu 100 ms après la dernière détection.</td></tr>
+<tr><td><code>s_code_batterie</code></td><td>UNSIGNED(11 DOWNTO 0)</td><td>12</td><td>detection_capteurs → batterie_monitor, fsm_combat (bélier)</td><td>500 kHz</td><td>Code de CH0 = (Vbat − 0,7 V) / 3 × 4095 / 3,3 : 2689 ≈ 7,2 V, 3434 ≈ 9 V.</td></tr>
 <tr><td><code>s_led7</code></td><td>STD_LOGIC</td><td>1</td><td>batterie_monitor → registre des LED (bit 7)</td><td>500 kHz</td><td>PWM 5 kHz de rapport 10 à 100 %, ou clignotement 1 Hz si batterie vide.</td></tr>
-<tr><td><code>s_batt_vide</code></td><td>STD_LOGIC</td><td>1</td><td>batterie_monitor → fsm_combat, suiveur_ligne</td><td>500 kHz</td><td>'1' = batterie sous 7,2 V pendant 1 s ; reste à '1' jusqu'au reset.</td></tr>
+<tr><td><code>s_batt_vide</code></td><td>STD_LOGIC</td><td>1</td><td>batterie_monitor → fsm_combat, suiveur_ligne</td><td>500 kHz</td><td>'1' = batterie sous 7,2 V (moteurs arrêtés) ou sous 6,0 V (moteurs en marche) pendant 1 s ; reste à '1' jusqu'au reset.</td></tr>
+<tr><td><code>s_moteurs_actifs</code></td><td>STD_LOGIC</td><td>1</td><td>aiguillage → batterie_monitor</td><td>combinatoire</td><td>'1' = au moins une vitesse moteur non nulle : choisit le seuil de batterie vide (6,0 V au lieu de 7,2 V).</td></tr>
 <tr><td><code>s_rx_dv</code></td><td>STD_LOGIC</td><td>1</td><td>UART_RX → selection_mode</td><td>500 kHz</td><td>Impulsion d'un cycle (2 µs) : un octet vient d'être reçu, <code>s_rx_octet</code> est valide.</td></tr>
 <tr><td><code>s_rx_octet</code></td><td>STD_LOGIC_VECTOR(7 DOWNTO 0)</td><td>8</td><td>UART_RX → selection_mode</td><td>500 kHz</td><td>Caractère ASCII reçu : x"63" = 'c' (combat), x"73" = 's' (suiveur), autres ignorés.</td></tr>
 <tr><td><code>s_tx_dv</code></td><td>STD_LOGIC</td><td>1</td><td>message_demarrage → UART_TX</td><td>500 kHz</td><td>Impulsion d'un cycle : émettre <code>s_tx_octet</code>.</td></tr>
@@ -1288,10 +1308,10 @@
 <tr><td><code>s_tx_serie</code></td><td>STD_LOGIC</td><td>1</td><td>UART_TX → porte OU → broche uart_tx</td><td>500 kHz</td><td>Ligne série brute ; <code>uart_tx = s_tx_serie OR NOT s_tx_libre(1)</code> (combinatoire).</td></tr>
 <tr><td><code>s_tx_libre</code></td><td>STD_LOGIC_VECTOR(1 DOWNTO 0)</td><td>2</td><td>registre à décalage du top → masque TX</td><td>500 kHz</td><td>"00" au reset, puis "01", "11" : la ligne TX reste à '1' pendant le reset et les 2 cycles suivants.</td></tr>
 <tr><td><code>s_mode_combat</code>, <code>s_mode_suiveur</code></td><td>STD_LOGIC</td><td>1 + 1</td><td>selection_mode → fsm_combat / suiveur_ligne (actif), aiguillage, led(5) / led(6)</td><td>500 kHz</td><td>"00" attente (après reset), "01" combat, "10" suiveur (bit de gauche = suiveur) ; jamais "11".</td></tr>
-<tr><td><code>s_combat_avance_g</code>, <code>_d</code></td><td>STD_LOGIC</td><td>2 × 1</td><td>fsm_combat → aiguillage</td><td>combinatoire (Moore)</td><td>'1' = la roue avance, '0' = elle recule.</td></tr>
-<tr><td><code>s_combat_vitesse_g</code>, <code>_d</code></td><td>UNSIGNED(6 DOWNTO 0)</td><td>2 × 7</td><td>fsm_combat → aiguillage</td><td>combinatoire (Moore)</td><td>Vitesse en % : 0, 40, 70 ou 100.</td></tr>
+<tr><td><code>s_combat_avance_g</code>, <code>_d</code></td><td>STD_LOGIC</td><td>2 × 1</td><td>fsm_combat → aiguillage</td><td>combinatoire</td><td>'1' = la roue avance, '0' = elle recule.</td></tr>
+<tr><td><code>s_combat_vitesse_g</code>, <code>_d</code></td><td>UNSIGNED(6 DOWNTO 0)</td><td>2 × 7</td><td>fsm_combat → aiguillage</td><td>combinatoire</td><td>Vitesse en % : 0 ; 70 et 85 à 100 (arcs) ; 85 (visée) ; 75 à 100 (charge) ; 80 (recul) ; 90 (pivot).</td></tr>
 <tr><td><code>s_suiv_avance_g</code>, <code>_d</code></td><td>STD_LOGIC</td><td>2 × 1</td><td>suiveur_ligne → aiguillage</td><td>combinatoire (Moore)</td><td>'1' = la roue avance ; '0' seulement pour la roue intérieure d'un pivot sur place (ligne perdue, demi-tour).</td></tr>
-<tr><td><code>s_suiv_vitesse_g</code>, <code>_d</code></td><td>UNSIGNED(6 DOWNTO 0)</td><td>2 × 7</td><td>suiveur_ligne → aiguillage</td><td>combinatoire (Moore)</td><td>Vitesse en % : 0, 35, 50 ou 72 ; 75 pour les deux roues d'un pivot sur place.</td></tr>
+<tr><td><code>s_suiv_vitesse_g</code>, <code>_d</code></td><td>UNSIGNED(6 DOWNTO 0)</td><td>2 × 7</td><td>suiveur_ligne → aiguillage</td><td>combinatoire (Moore)</td><td>Vitesse en % : 0, 35, 50, 56, 72 ou 80 ; 75 pour les deux roues d'un pivot sur place.</td></tr>
 <tr><td><code>s_avance_g</code>, <code>_d</code></td><td>STD_LOGIC</td><td>2 × 1</td><td>aiguillage → registre de sens</td><td>combinatoire</td><td>Commande retenue : celle du combat si <code>s_mode_combat = '1'</code>, sinon celle du suiveur.</td></tr>
 <tr><td><code>s_vitesse_g</code>, <code>_d</code></td><td>UNSIGNED(6 DOWNTO 0)</td><td>2 × 7</td><td>aiguillage → pwm_gen gauche / droit (duty)</td><td>combinatoire</td><td>Rapport cyclique en % (0 à 100).</td></tr>
 <tr><td><code>s_mot_gauche_dir_reg</code>, <code>s_mot_droit_dir_reg</code></td><td>STD_LOGIC</td><td>2 × 1</td><td>registre de sortie → broches mot_*_dir</td><td>500 kHz</td><td>DIR_AVANT_* si la roue avance, NOT DIR_AVANT_* sinon.</td></tr>
@@ -1460,35 +1480,35 @@
 <h3>Rôle de chaque bloc</h3>
 <table>
 <tr><th>Entité (fichier .vhd)</th><th>Horloge</th><th>Rôle</th></tr>
-<tr><td>circuit_reset</td><td>50 MHz</td><td>Reset général <code>rst_b</code> à '0' pendant 1 ms à la mise sous tension et après relâchement de BP1 (BP1 synchronisé par 2 bascules, sortie sur bascule).</td></tr>
+<tr><td>circuit_reset</td><td>50 MHz</td><td>Reset général <code>rst_b</code> à '0' pendant 1 ms à la mise sous tension et après relâchement de BP1 (BP1 synchronisé par 2 bascules, sortie sur bascule). BP1 doit rester enfoncé 10 ms : sans ce filtre, un parasite de 20 ns sur le fil du bouton (courant des moteurs) relançait le robot, qui perdait son mode et s'arrêtait. Résistance de tirage interne activée sur la broche.</td></tr>
 <tr><td>diviseur_frequence</td><td>50 MHz</td><td>Horloge système 500 kHz (division par 100, rapport cyclique 50 %), figée à '0' pendant le reset.</td></tr>
 <tr><td>adc_ctrl (IP, dossier <code>ip/adc_ctrl</code>)</td><td>50 MHz</td><td>IP « ADC Controller for DE-series Boards » (University Program, comme au TP2) : lecture SPI en boucle des 8 voies de l'ADC (SCLK 50 MHz / 16 = 3,125 MHz), sorties CH0 à CH5 sur 12 bits envoyées à detection_capteurs (CH6 et CH7 non câblées). Son reset est actif haut (reçoit NOT rst_b). Le générateur d'IP de Quartus 20.1 ignore les réglages de la fenêtre : la carte (DE0-Nano) et le nombre de voies (8) sont corrigés à la main dans <code>adc_ctrl_adc_mega_0.v</code> (commentaire dans le fichier, à refaire si l'IP est régénérée). Limite connue de l'IP : un reset (BP1) arrivant au milieu d'une trame la fige jusqu'à la fin du reset ; seule cette mesure peut être faussée, elle est relue environ 45 µs plus tard.</td></tr>
-<tr><td>detection_capteurs</td><td>500 kHz</td><td>Recopie les mesures dans le domaine 500 kHz ; noir / clair des 5 capteurs de sol par trigger de Schmitt (deux seuils, 2200 et 1900 : un seuil unique faisait osciller la sortie au bord de la ligne, d'où des à-coups des moteurs) ; bordure (un capteur voit clair, maintenue 300 ms pour fixer la durée du recul) ; capteurs IR synchronisés (2 bascules) et combinés en un signal <code>adversaire</code> ; code batterie.</td></tr>
-<tr><td>batterie_monitor (+ pwm_gen)</td><td>500 kHz</td><td>Rapport cyclique de LED7 : 10 + (code - 2689) x 31 / 256 % (sans diviseur) ; batterie vide après 1 s consécutive sous 7,2 V : LED7 clignote à 1 Hz, signal <code>batt_vide</code> définitif jusqu'au reset.</td></tr>
+<tr><td>detection_capteurs</td><td>500 kHz</td><td>Recopie les mesures dans le domaine 500 kHz ; noir / clair des 5 capteurs de sol par trigger de Schmitt (deux seuils, 2200 et 1900 : un seuil unique faisait osciller la sortie au bord de la ligne, d'où des à-coups des moteurs) ; bordure (un capteur voit clair, maintenue 300 ms pour fixer la durée du recul) ; capteurs IR synchronisés (2 bascules), gardés séparés (<code>adv_gauche</code>, <code>adv_droit</code>) pour que le combat sache de quel côté tourner, chacun maintenu 100 ms (la sortie du capteur décroche par instants à distance) ; code batterie.</td></tr>
+<tr><td>batterie_monitor (+ pwm_gen)</td><td>500 kHz</td><td>Rapport cyclique de LED7 : 10 + (code - 2689) x 31 / 256 % (sans diviseur) ; batterie vide après 1 s consécutive sous le seuil (7,2 V moteurs arrêtés, 6,0 V moteurs en marche, entrée <code>moteurs_actifs</code>) : LED7 clignote à 1 Hz, signal <code>batt_vide</code> définitif jusqu'au reset.</td></tr>
 <tr><td>UART_RX, UART_TX</td><td>500 kHz</td><td>Code fourni (nandland), seulement commenté. 52 cycles par bit à 500 kHz, soit 9615 bauds (9600 à 0,16 % près).</td></tr>
 <tr><td>message_demarrage</td><td>500 kHz</td><td>Machine de Moore à 3 états qui envoie les 14 octets du message une fois après chaque reset.</td></tr>
 <tr><td>selection_mode</td><td>500 kHz</td><td>Deux bascules <code>mode_combat</code> et <code>mode_suiveur</code> : aucune après reset ; <code>c</code> ou KEY1 = combat, <code>s</code> ou KEY0 = suiveur. KEY0 et KEY1 (actifs à 0) sont synchronisés par 2 bascules chacun ; un octet reçu (<code>rx_dv</code>) est prioritaire, les deux boutons appuyés ensemble ne changent rien. Un appui bref suffit : le mode est mémorisé.</td></tr>
-<tr><td>fsm_combat</td><td>500 kHz</td><td>Machine à états du combat (section 3).</td></tr>
+<tr><td>fsm_combat</td><td>500 kHz</td><td>Machine à états du combat (section 3) et quatre petits processus annexes, un par mécanisme : rampe de la charge, profil de vitesse des arcs, pause au bord, bélier.</td></tr>
 <tr><td>suiveur_ligne</td><td>500 kHz</td><td>Machine à états du suivi de ligne (section 3).</td></tr>
 <tr><td>pwm_gen (x 2)</td><td>500 kHz</td><td>PWM 5 kHz : compteur de 0 à 99, sortie à '1' tant que le compteur est inférieur à la consigne en %, sortie sur bascule, vers ENABLE du pont en H L293D.</td></tr>
-<tr><td>robot_sumo_top</td><td>les deux</td><td>Assemblage ; aiguillage des commandes moteurs (combat en mode combat, sinon suiveur, qui commande l'arrêt hors de son mode) ; recopie des sens moteurs et des LED dans des bascules ; ligne TX maintenue au repos pendant le reset (UART_TX fourni n'a pas de reset).</td></tr>
+<tr><td>robot_sumo_top</td><td>les deux</td><td>Assemblage ; aiguillage des commandes moteurs (combat en mode combat, sinon suiveur, qui commande l'arrêt hors de son mode) ; recopie des sens moteurs et des LED dans des bascules ; signal <code>moteurs_actifs</code> pour la surveillance de la batterie ; ligne TX maintenue au repos pendant le reset (UART_TX fourni n'a pas de reset).</td></tr>
 </table>
 
 <div class="paysage">
 <h3>Registres et compteurs internes</h3>
-<p>Les compteurs sont déclarés en <code>NATURAL RANGE 0 TO N</code> : Quartus les synthétise sur le nombre de bits juste suffisant, soit ⌈log₂(N + 1)⌉. Les machines à états utilisent un type énuméré ; Quartus a choisi un codage one-hot (une bascule par état, rapport d'Analysis &amp; Synthesis, section State Machine). Total relevé par Quartus : 519 registres (y compris ceux de l'IP de l'ADC, après fusion ou suppression de bits par la synthèse).</p>
+<p>Les compteurs sont déclarés en <code>NATURAL RANGE 0 TO N</code> : Quartus les synthétise sur le nombre de bits juste suffisant, soit ⌈log₂(N + 1)⌉. Les machines à états utilisent un type énuméré ; Quartus a choisi un codage one-hot (une bascule par état, rapport d'Analysis &amp; Synthesis, section State Machine). Total relevé par Quartus : 661 registres (y compris ceux de l'IP de l'ADC, après fusion ou suppression de bits par la synthèse).</p>
 <table class="long">
 <tr><th>Bloc</th><th>Registre</th><th>Type, plage</th><th>Bits</th><th>Rôle</th></tr>
-<tr><td>circuit_reset</td><td><code>bp_meta</code>, <code>bp_sync</code> ; <code>compteur</code> ; <code>rst_b_reg</code></td><td>STD_LOGIC ; 0 à 50 000 ; STD_LOGIC</td><td>2 ; 16 ; 1</td><td>Synchronisation de BP1 ; durée du reset (1 ms à 50 MHz) ; sortie sur bascule.</td></tr>
+<tr><td>circuit_reset</td><td><code>bp_meta</code>, <code>bp_sync</code> ; <code>duree_appui</code> ; <code>compteur</code> ; <code>rst_b_reg</code></td><td>STD_LOGIC ; 0 à 500 000 ; 0 à 50 000 ; STD_LOGIC</td><td>2 ; 19 ; 16 ; 1</td><td>Synchronisation de BP1 ; durée de l'appui (10 ms minimum) ; durée du reset (1 ms à 50 MHz) ; sortie sur bascule.</td></tr>
 <tr><td>diviseur_frequence</td><td><code>compteur</code> ; <code>clk_500KHz_reg</code></td><td>0 à 49 ; STD_LOGIC</td><td>6 ; 1</td><td>Demi-période de 50 cycles de 20 ns = 1 µs.</td></tr>
-<tr><td>detection_capteurs</td><td>6 registres de mesure (<code>batterie_reg</code>, <code>gauche_reg</code>…) ; <code>sol_noir_reg</code> ; <code>maintien</code> ; IR et sorties</td><td>6 × UNSIGNED(11 DOWNTO 0) ; STD_LOGIC_VECTOR(4 DOWNTO 0) ; 0 à 150 000 ; STD_LOGIC</td><td>72 ; 5 ; 18 ; 2 + 2</td><td>Recopie des mesures dans le domaine 500 kHz ; couleur de chaque capteur mémorisée (hystérésis) ; maintien de la bordure 300 ms ; synchronisation IR.</td></tr>
+<tr><td>detection_capteurs</td><td>6 registres de mesure (<code>batterie_reg</code>, <code>gauche_reg</code>…) ; <code>sol_noir_reg</code> ; <code>maintien</code> ; <code>maintien_g</code>, <code>maintien_d</code> ; IR et sorties</td><td>6 × UNSIGNED(11 DOWNTO 0) ; STD_LOGIC_VECTOR(4 DOWNTO 0) ; 0 à 150 000 ; 2 × 0 à 50 000 ; STD_LOGIC</td><td>72 ; 5 ; 18 ; 2 × 16 ; 4 + 3</td><td>Recopie des mesures dans le domaine 500 kHz ; couleur de chaque capteur mémorisée (hystérésis) ; maintien de la bordure 300 ms ; maintien de chaque capteur IR 100 ms ; synchronisation IR (2 × 2 bascules), sorties bordure et adversaire gauche / droit.</td></tr>
 <tr><td>batterie_monitor</td><td><code>duree_sous_seuil</code> ; <code>compteur_cligno</code> ; <code>duty_led</code> ; <code>batt_vide_reg</code>, <code>phase_cligno</code>, <code>led7_reg</code></td><td>0 à 500 000 ; 0 à 250 000 ; UNSIGNED(6 DOWNTO 0) ; STD_LOGIC</td><td>19 ; 18 ; 7 ; 3</td><td>Filtre de 1 s ; demi-période du clignotement 0,5 s ; rapport cyclique de LED7 (10 à 100 %).</td></tr>
 <tr><td>pwm_gen (× 3 : 2 moteurs, LED7)</td><td><code>compteur</code> ; <code>pwm_reg</code></td><td>0 à 99 ; STD_LOGIC</td><td>7 ; 1</td><td>Période de 100 × 2 µs = 200 µs (5 kHz).</td></tr>
 <tr><td>UART_RX</td><td><code>r_RX_Data_R</code>, <code>r_RX_Data</code> ; <code>r_Clk_Count</code> ; <code>r_Bit_Index</code> ; <code>r_RX_Byte</code> ; <code>r_SM_Main</code></td><td>STD_LOGIC ; 0 à 51 ; 0 à 7 ; STD_LOGIC_VECTOR(7 DOWNTO 0) ; 5 états</td><td>2 ; 6 ; 3 ; 8 ; one-hot</td><td>Synchronisation de la ligne ; durée d'un bit (52 cycles) ; rang du bit ; octet reçu.</td></tr>
 <tr><td>UART_TX</td><td><code>r_Clk_Count</code> ; <code>r_Bit_Index</code> ; <code>r_TX_Data</code> ; <code>r_SM_Main</code></td><td>0 à 51 ; 0 à 7 ; STD_LOGIC_VECTOR(7 DOWNTO 0) ; 5 états</td><td>6 ; 3 ; 8 ; one-hot</td><td>Durée d'un bit ; rang du bit ; copie de l'octet à émettre.</td></tr>
 <tr><td>message_demarrage</td><td><code>rang</code> ; <code>etat</code> ; <code>MESSAGE</code> (constante)</td><td>0 à 14 ; 3 états ; tableau de 14 × STD_LOGIC_VECTOR(7 DOWNTO 0)</td><td>4 ; 3 ; 112 bits en logique</td><td>Rang de l'octet à émettre (14 = message terminé) ; séquencement ; texte du message (ROM en LUT, pas de bloc mémoire).</td></tr>
 <tr><td>selection_mode</td><td>2 × (<code>_meta</code>, <code>_sync</code>) ; <code>combat_reg</code>, <code>suiveur_reg</code></td><td>STD_LOGIC</td><td>4 ; 2</td><td>Synchronisation de KEY0 / KEY1 ; mode mémorisé.</td></tr>
-<tr><td>fsm_combat</td><td><code>etat</code> ; <code>duree_attente</code></td><td>6 états ; 0 à 2 500 000</td><td>6 ; 22</td><td>État ; attente réglementaire de 5 s.</td></tr>
+<tr><td>fsm_combat</td><td><code>etat</code> ; <code>compteur</code> ; <code>tourner_droite</code> ; <code>code_repos</code> ; <code>vitesse_charge</code>, <code>duree_palier</code> ; <code>profil_arc</code>, <code>duree_pas</code> ; <code>duree_frein</code> ; <code>belier_recul</code>, <code>duree_belier</code></td><td>6 états ; 0 à 4 150 000 ; STD_LOGIC ; 0 à 4095 ; UNSIGNED(6 DOWNTO 0), 0 à 10 000 ; 0 à 15, 0 à 50 000 ; 0 à 25 000 ; STD_LOGIC, 0 à 225 000</td><td>6 ; 22 ; 1 ; 12 ; 7 + 14 ; 4 + 16 ; 15 ; 1 + 18</td><td>État ; attente de 5 s, position dans l'arc, durée du pivot ; côté où tourner ; tension des piles au repos (bélier) ; rampe de la charge ; profil des arcs ; pause au bord ; bélier.</td></tr>
 <tr><td>suiveur_ligne</td><td><code>etat</code> ; <code>position</code> ; <code>duree_blanc</code>, <code>duree_branche</code> ; <code>nb_fins</code> ; <code>branche_g</code>, <code>branche_d</code></td><td>6 états ; STD_LOGIC_VECTOR(4 DOWNTO 0) ; 0 à 100 000 ; 0 à 4 ; STD_LOGIC</td><td>6 ; 5 ; 17 + 17 ; 3 ; 2</td><td>État ; dernière position vue ; 200 ms de blanc, mémoire de branche ; extrémités comptées ; côté de la branche d'un angle droit.</td></tr>
 <tr><td>robot_sumo_top</td><td><code>s_tx_libre</code> ; <code>s_mot_*_dir_reg</code> ; <code>s_led_reg</code></td><td>STD_LOGIC_VECTOR(1 DOWNTO 0) ; STD_LOGIC ; STD_LOGIC_VECTOR(7 DOWNTO 0)</td><td>2 ; 2 ; 8</td><td>Masque TX ; sens des moteurs ; LED.</td></tr>
 </table>
@@ -1528,9 +1548,9 @@
   <g font-size="10.5" fill="#555" text-anchor="middle">
     <text x="95" y="81">arrêt</text>
     <text x="330" y="81">arrêt, compte 5 s</text>
-    <text x="600" y="81">rotation sur place 40 %</text>
-    <text x="600" y="251">marche avant 100 %</text>
-    <text x="865" y="166">marche arrière 70 %</text>
+    <text x="600" y="81">arcs en S (85 à 100 % / 70 %)</text>
+    <text x="600" y="251">visée 85 %, charge 75 à 100 %</text>
+    <text x="865" y="166">pause, recul 80 %, pivot 90 %</text>
     <text x="95" y="251">arrêt définitif</text>
   </g>
   <g stroke="#333" fill="none" marker-end="url(#f2)">
@@ -1549,21 +1569,21 @@
     <text x="637" y="155">plus d'adversaire</text>
     <text x="745" y="100">bordure</text>
     <text x="745" y="214">bordure</text>
-    <text x="722" y="44">plus de bordure (après 300 ms)</text>
+    <text x="722" y="44">recul puis pivot terminés</text>
   </g>
   <text x="20" y="20" font-size="10.5" fill="#555">Depuis tout état : batt_vide = 1 -&gt; ARRET (prioritaire) ; mode combat quitté -&gt; POWER_ON (sauf depuis ARRET).</text>
   <text x="180" y="241" font-size="10.5" fill="#b03a2e">seul un reset en sort</text>
 </svg>
 </div>
-<div class="legende">Figure 5 : machine à états du combat (Moore : la commande des roues ne dépend que de l'état). Dans chaque état, la bordure est testée avant l'adversaire.</div>
-<p class="interface"><b>Entrées</b> (STD_LOGIC, 1 bit chacune) : actif (= s_mode_combat), adversaire, bordure, batt_vide.<br><b>Sorties</b> : avance_gauche, avance_droite (STD_LOGIC) ; vitesse_gauche = vitesse_droite (UNSIGNED(6 DOWNTO 0), en %).<br><b>Registres</b> : etat (6 états, codage one-hot choisi par Quartus : 6 bascules) ; duree_attente (0 à 2 500 000 : 22 bits, 5 s à 500 kHz).</p>
+<div class="legende">Figure 5 : machine à états du combat. Les 6 états et les transitions sont ceux du diagramme imposé ; dans chaque état, la bordure est testée avant l'adversaire. Les sorties sont décodées par affectations concurrentes depuis l'état, les registres annexes et les entrées des capteurs IR (déjà mises en bascules par detection_capteurs).</div>
+<p class="interface"><b>Entrées</b> : actif (= s_mode_combat), adv_gauche, adv_droit, bordure, batt_vide (STD_LOGIC, 1 bit chacune) ; sol_noir (STD_LOGIC_VECTOR(4 DOWNTO 0), pour savoir de quel côté est le bord) ; code_batterie (UNSIGNED(11 DOWNTO 0), pour le bélier).<br><b>Sorties</b> : avance_gauche, avance_droite (STD_LOGIC) ; vitesse_gauche, vitesse_droite (UNSIGNED(6 DOWNTO 0), en %).<br><b>Organisation du code</b> : un processus <code>sequencement</code> (état, compteur, côté où tourner) et quatre petits processus, chacun avec son compteur : <code>rampe_charge</code>, <code>profil_des_arcs</code>, <code>pause_bord</code>, <code>belier</code>. Registres détaillés dans le tableau de la section 2.</p>
 <table>
 <tr><th>État</th><th>Commande des roues</th><th>Transitions (priorité décroissante)</th></tr>
 <tr><td>POWER_ON</td><td>arrêt</td><td>mode combat choisi (<code>c</code>) -&gt; ATTENTE_5S</td></tr>
 <tr><td>ATTENTE_5S</td><td>arrêt</td><td>5 s écoulées -&gt; RECHERCHE_ADVERSAIRE</td></tr>
-<tr><td>RECHERCHE_ADVERSAIRE</td><td>rotation sur place, 40 % (gauche avant, droite arrière)</td><td>bordure -&gt; EVITEMENT_BORDURE ; adversaire et pas de bordure -&gt; ATTAQUE_ADVERSAIRE</td></tr>
-<tr><td>ATTAQUE_ADVERSAIRE</td><td>marche avant 100 % (deux roues)</td><td>bordure -&gt; EVITEMENT_BORDURE ; plus d'adversaire -&gt; RECHERCHE_ADVERSAIRE</td></tr>
-<tr><td>EVITEMENT_BORDURE</td><td>marche arrière 70 %</td><td>plus de bordure (après le maintien de 300 ms) -&gt; RECHERCHE_ADVERSAIRE</td></tr>
+<tr><td>RECHERCHE_ADVERSAIRE</td><td>Longs arcs de cercle en marche avant : roue intérieure 70 %, roue extérieure de 85 % au début de l'arc à 100 % au milieu, puis retour à 85 % (+1 % ou -1 % toutes les 100 ms). Premier arc du côté où l'adversaire a été vu en dernier, puis côté inversé toutes les 3 s (trajet en S). Les capteurs IR balaient le Dohyo lentement : un pivot sur place tournait trop vite pour eux.</td><td>bordure -&gt; EVITEMENT_BORDURE ; adversaire et pas de bordure -&gt; ATTAQUE_ADVERSAIRE ; arc terminé -&gt; arc suivant de l'autre côté</td></tr>
+<tr><td>ATTAQUE_ADVERSAIRE</td><td>Vu d'un seul capteur : visée, pivot sur place à 85 % vers lui. Vu des deux : charge, accélération exponentielle (+1/8 toutes les 20 ms : 75, 84, 94, 100 %) ; 100 % d'un coup faisait cabrer le robot. Bélier : si la tension des piles reste plus de 1 V sous la tension au repos (relevée pendant l'attente de 5 s) pendant 300 ms d'une charge de face, le robot est bloqué : recul 150 ms à 80 %, puis nouvelle charge.</td><td>bordure -&gt; EVITEMENT_BORDURE ; plus d'adversaire -&gt; RECHERCHE_ADVERSAIRE (du côté où il a été vu en dernier)</td></tr>
+<tr><td>EVITEMENT_BORDURE</td><td>Pause moteurs coupés 50 ms (passer d'un coup de la marche avant à fond à la marche arrière fait chuter les piles et redémarrer la carte), recul à 80 % tant que la bordure est vue (maintenue 300 ms), puis pivot sur place 300 ms à 90 % du côté opposé au bord. Adversaire ignoré (les capteurs IR voient jusqu'à 70 cm, donc le public).</td><td>recul et pivot terminés -&gt; RECHERCHE_ADVERSAIRE ; bord revu pendant le pivot -&gt; nouveau recul</td></tr>
 <tr><td>ARRET</td><td>arrêt définitif</td><td>aucune (seul un reset en sort)</td></tr>
 </table>
 <p>Depuis tout état : reset -&gt; POWER_ON ; batterie vide -&gt; ARRET (priorité sur tout le reste). Depuis tout état sauf ARRET : mode combat quitté par le PC -&gt; POWER_ON.</p>
@@ -1618,7 +1638,7 @@
   <text x="20" y="20" font-size="10.5" fill="#555">Bout = 200 ms de blanc sans côté connu. Depuis tout état : batt_vide = 1 -&gt; ARRET_BATTERIE ; mode suiveur quitté -&gt; INACTIF.</text>
 </svg>
 </div>
-<div class="legende">Figure 6 : machine à états du suiveur de ligne (Moore). En SUIVI, les vitesses sont celles de la roue intérieure ; la roue extérieure reste à 72 %. Pivot sur place : les deux roues à 75 %, la roue intérieure en marche arrière.</div>
+<div class="legende">Figure 6 : machine à états du suiveur de ligne (Moore). En SUIVI, les vitesses sont celles de la roue intérieure ; la roue extérieure est à 80 % en ligne droite (ligne centrée ou léger écart), à 72 % en virage. Pivot sur place : les deux roues à 75 %, la roue intérieure en marche arrière.</div>
 <p class="interface"><b>Entrées</b> : actif (= s_mode_suiveur, 1 bit), sol_noir (STD_LOGIC_VECTOR(4 DOWNTO 0), 5 bits), batt_vide (1 bit).<br><b>Sorties</b> : avance_gauche, avance_droite (STD_LOGIC) ; vitesse_gauche, vitesse_droite (UNSIGNED(6 DOWNTO 0), en %).<br><b>Registres</b> : etat (one-hot, 6 bascules), position (5 bits), duree_blanc et duree_branche (0 à 100 000 : 17 bits), nb_fins (0 à 4 : 3 bits), branche_g, branche_d.<br><b>Signal combinatoire</b> : ligne_vue (5 bits) = sol_noir sans les traces voisines ; c'est lui qui alimente <code>position</code> et les transitions.</p>
 <table>
 <tr><th>État</th><th>Comportement</th></tr>
@@ -1632,8 +1652,8 @@
 <p><b>Correction en SUIVI</b> (capteurs notés de gauche à droite, 1 = noir ; symétrique à droite) :</p>
 <table>
 <tr><th>Capteurs</th><th>Position de la ligne (signal décodé)</th><th>Roue gauche</th><th>Roue droite</th></tr>
-<tr><td><code>00100</code>, <code>01110</code>, <code>11111</code></td><td>centrée, ligne large ou croisement</td><td>72 %</td><td>72 %</td></tr>
-<tr><td><code>01100</code>, <code>11100</code></td><td>un peu à gauche (<code>ligne_a_gauche_leger</code>)</td><td>50 %</td><td>72 %</td></tr>
+<tr><td><code>00100</code>, <code>01110</code>, <code>11111</code></td><td>centrée, ligne large ou croisement : ligne droite</td><td>80 %</td><td>80 %</td></tr>
+<tr><td><code>01100</code>, <code>11100</code></td><td>un peu à gauche (<code>ligne_a_gauche_leger</code>) : correction sans quitter la ligne droite</td><td>56 % (50 % hors ligne droite)</td><td>80 %</td></tr>
 <tr><td><code>01000</code></td><td>à gauche (<code>ligne_a_gauche_pres</code>) : virage doux</td><td>35 %</td><td>72 %</td></tr>
 <tr><td><code>10000</code>, <code>11000</code></td><td>la ligne touche le capteur extérieur sans le centre (<code>ligne_a_gauche_loin</code>) : virage serré</td><td>0 % (arrêtée)</td><td>72 %</td></tr>
 </table>
@@ -1651,8 +1671,8 @@
 <tr><td>Sources VHDL (<code>src/</code>, VHDL-93)</td><td>circuit_reset, diviseur_frequence, pwm_gen, UART_RX, UART_TX, message_demarrage, selection_mode, detection_capteurs, batterie_monitor, fsm_combat, suiveur_ligne, robot_sumo_top. Description structurelle du top : composants déclarés (COMPONENT) puis instanciés (PORT MAP), comme au §7 du cours ; UART_RX et UART_TX sont instanciés sous les noms recepteur_serie et emetteur_serie avec une configuration (cours §8), car VHDL confondrait UART_RX avec le port uart_rx.</td></tr>
 <tr><td>IP de l'ADC</td><td><code>ip/adc_ctrl.qsys</code> (configuration : DE0-Nano, 3,2 MHz, 8 voies, horloge 50 MHz) et fichiers générés dans <code>ip/adc_ctrl/</code>, ajoutés au projet par <code>ip/adc_ctrl/synthesis/adc_ctrl.qip</code></td></tr>
 <tr><td>Contraintes</td><td><code>constraints/robot_sumo.sdc</code> (horloges 50 MHz et 500 kHz générée)</td></tr>
-<tr><td>Ressources utilisées</td><td>820 éléments logiques sur 22 320 (4 %), 519 registres, 24 broches, 0 bloc mémoire, 0 multiplieur, 0 PLL</td></tr>
-<tr><td>Analyse temporelle</td><td>Toutes les marges positives sur tous les modèles (setup 50 MHz : +11,9 ns ; hold minimal : +0,17 ns) ; aucun latch</td></tr>
+<tr><td>Ressources utilisées</td><td>1 135 éléments logiques sur 22 320 (5 %), 661 registres, 24 broches, 0 bloc mémoire, 0 multiplieur, 0 PLL</td></tr>
+<tr><td>Analyse temporelle</td><td>Toutes les marges positives sur tous les modèles (setup 50 MHz : +11,4 ns ; hold minimal : +0,17 ns) ; aucun latch</td></tr>
 <tr><td>Fichiers de programmation</td><td><code>quartus/output_files/robot_sumo.sof</code> (SRAM, non persistant) et <code>robot_sumo.jic</code> (EEPROM EPCS64, persistant)</td></tr>
 </table>
 
@@ -1686,8 +1706,12 @@
 <table>
 <tr><th>Constante</th><th>Valeur de départ</th><th>Comment la régler</th></tr>
 <tr><td>SEUIL_NOIR_G / SEUIL_BLANC_G (detection_capteurs)</td><td>2200 / 1900</td><td>Seuils haut et bas du trigger de Schmitt. Poser le robot sur noir, gris (ligne de départ), beige (bordure), blanc : les LED0 à 4 doivent s'allumer sur noir et gris, s'éteindre sur beige et blanc. SEUIL_NOIR_G sous le code du noir le plus clair, SEUIL_BLANC_G au-dessus du code du blanc le plus sombre. Écart réglé sur la piste : 400 codes = capteurs en retard (zigzag), 200 codes = à-coups dans les virages serrés, 300 retenu.</td></tr>
-<tr><td>DIR_AVANT_GAUCHE / DIR_AVANT_DROIT (robot_sumo_top)</td><td>'1' / '1'</td><td>En recherche, la roue gauche doit avancer et la droite reculer ; inverser la constante de la roue fautive (moteurs montés en miroir).</td></tr>
-<tr><td>VITESSE_* (fsm_combat, suiveur_ligne)</td><td>100 / 40 / 70 % ; 72 / 50 / 35 %, pivot 75 %</td><td>Attaque, recherche, recul (combat) ; suivi, correction légère, virage, pivot sur place (suiveur). Réglées sur la piste : 50 / 35 / 25 trop lent (suit mal) ; pivot à 61 % : demi-tour trop lent ; à 80 % et plus en ligne droite, le robot se cabrait.</td></tr>
+<tr><td>DIR_AVANT_GAUCHE / DIR_AVANT_DROIT (robot_sumo_top)</td><td>'1' / '1'</td><td>En suiveur, sur une ligne droite, les deux roues doivent avancer ; inverser la constante de la roue qui recule (moteurs montés en miroir).</td></tr>
+<tr><td>VITESSE_* (suiveur_ligne)</td><td>80 / 72 / 56 / 50 / 35 %, pivot 75 %</td><td>Ligne droite, roue extérieure en virage, correction légère (en ligne droite / en virage), virage, pivot sur place. Réglées sur la piste : 50 / 35 / 25 trop lent (suit mal) ; pivot à 61 % : demi-tour trop lent ; accélérer puis ralentir en boucle en ligne droite tant que les légers écarts sortaient du régime « ligne droite ».</td></tr>
+<tr><td>VITESSE_ARC_MIN, AMPLITUDE_ARC, VITESSE_ARC_INT ; ARC_CYCLES_G (fsm_combat)</td><td>85, 15, 70 % ; 3 s</td><td>Arcs de recherche : écart entre les roues plus grand = arc plus serré ; durée plus longue = S plus larges. Essais : pivot sur place trop rapide pour les capteurs IR, arcs 75/35 % et 70-100/50 % trop serrés.</td></tr>
+<tr><td>VITESSE_VISEE, VITESSE_ATTAQUE_DEPART, RAMPE_CYCLES_G (fsm_combat)</td><td>85 %, 75 %, 20 ms</td><td>Visée et départ de la charge : 100 % d'un coup fait cabrer le robot.</td></tr>
+<tr><td>VITESSE_RECUL, VITESSE_DEMI_TOUR (fsm_combat) ; FREIN_BORDURE_CYCLES_G, PIVOT_BORDURE_CYCLES_G (robot_sumo_top)</td><td>80 %, 90 % ; 50 ms, 300 ms</td><td>Évitement du bord. Recul à 100 % sans pause : la carte redémarrait au bord. Pause plus longue si cela recommence, plus courte si le robot sort du Dohyo.</td></tr>
+<tr><td>CHUTE_BLOCAGE, BLOCAGE_CYCLES_G, BELIER_RECUL_CYCLES_G (fsm_combat)</td><td>414 (1 V), 300 ms, 150 ms</td><td>Bélier : baisser CHUTE_BLOCAGE s'il ne se déclenche jamais quand le robot est bloqué, l'augmenter s'il recule sans être bloqué.</td></tr>
 <tr><td>BORDURE_MAINTIEN_CYCLES_G (robot_sumo_top)</td><td>150 000 (300 ms)</td><td>Durée du recul après détection de la bordure.</td></tr>
 <tr><td>FIN_LIGNE_CYCLES_G (robot_sumo_top)</td><td>100 000 (200 ms)</td><td>Durée de blanc qui signale une extrémité, et durée de mémorisation d'une branche d'angle droit. Assez long pour ne pas confondre un virage serré avec une extrémité.</td></tr>
 </table>
@@ -1697,14 +1721,14 @@
 <p>Chaque entité a un banc de test auto-vérifiant (dossier <code>tb/</code>, simulateur ModelSim, assertions) qui affiche <code>TEST OK</code> seulement si tous les contrôles passent. Le code synthétisable est en VHDL-93 (réglage du projet Quartus) et la compilation ne produit aucun latch.</p>
 <table>
 <tr><th>Banc de test</th><th>Contrôles</th><th>Banc de test</th><th>Contrôles</th></tr>
-<tr><td>tb_diviseur_frequence</td><td>4</td><td>tb_detection_capteurs</td><td>19</td></tr>
-<tr><td>tb_circuit_reset</td><td>7</td><td>tb_batterie_monitor</td><td>9</td></tr>
-<tr><td>tb_pwm_gen</td><td>8</td><td>tb_fsm_combat</td><td>12</td></tr>
+<tr><td>tb_diviseur_frequence</td><td>4</td><td>tb_detection_capteurs</td><td>20</td></tr>
+<tr><td>tb_circuit_reset</td><td>8</td><td>tb_batterie_monitor</td><td>11</td></tr>
+<tr><td>tb_pwm_gen</td><td>8</td><td>tb_fsm_combat</td><td>37</td></tr>
 <tr><td>tb_UART_RX (bouclage TX/RX)</td><td>9</td><td>tb_suiveur_ligne</td><td>37</td></tr>
 <tr><td>tb_message_demarrage</td><td>4</td><td>tb_selection_mode</td><td>9</td></tr>
-<tr><td colspan="2">tb_robot_sumo_top (système complet, IP de l'ADC + modèle de l'ADC)</td><td colspan="2">22</td></tr>
+<tr><td colspan="2">tb_robot_sumo_top (système complet, IP de l'ADC + modèle de l'ADC)</td><td colspan="2">25</td></tr>
 </table>
-<p>Le banc système simule le robot entier : message de démarrage reçu par un PC simulé, commande <code>c</code>, attente de 5 s, recherche, attaque, recul sur la bordure, batterie vide, reset par BP1, commande <code>s</code>, suivi de ligne (tout droit, virage doux), choix du mode par KEY1 puis KEY0. Le banc des capteurs vérifie l'hystérésis (couleur gardée entre les deux seuils, dans les deux sens, bascule juste au-delà de chaque seuil). Le banc du suiveur couvre les 4 paliers, la roue intérieure arrêtée sans marche arrière en virage serré, la ligne voisine ignorée, la perte de ligne dans un virage serré (pivot sur place), l'angle droit (<code>11110</code> puis blanc : pivot et non demi-tour), les extrémités, l'arrêt à la 4e et la batterie vide. Le robot a ensuite été validé sur la piste à chemins serrés (version programmée dans le robot, fichier <code>robot_sumo.jic</code> fourni). Pour rejouer tous les bancs : ouvrir ModelSim (livré avec Quartus), File &gt; Change Directory vers le dossier <code>sim/</code>, puis taper <code>do simuler.do</code> dans la console. Le script compile l'IP de l'ADC, les sources et les bancs, lance chaque banc et affiche un bilan (OK / ECHEC).</p>
+<p>Le banc système simule le robot entier : message de démarrage reçu par un PC simulé, commande <code>c</code>, attente de 5 s, recherche, attaque, recul sur la bordure, batterie vide, reset par BP1, commande <code>s</code>, suivi de ligne (tout droit, virage doux), choix du mode par KEY1 puis KEY0. Le banc du combat couvre les arcs (côté, accélération puis ralentissement, inversion du côté), la visée, la rampe de la charge, le bélier (petite chute ignorée, recul puis nouvelle charge), la pause puis le recul au bord, le pivot à l'opposé du bord, le retour au repos et la batterie vide. Le banc du reset vérifie qu'un parasite de 100 ns sur BP1 ne relance pas le robot. Le banc des capteurs vérifie l'hystérésis (couleur gardée entre les deux seuils, dans les deux sens, bascule juste au-delà de chaque seuil). Le banc du suiveur couvre les 4 paliers, la roue intérieure arrêtée sans marche arrière en virage serré, la ligne voisine ignorée, la perte de ligne dans un virage serré (pivot sur place), l'angle droit (<code>11110</code> puis blanc : pivot et non demi-tour), les extrémités, l'arrêt à la 4e et la batterie vide. Le suiveur de ligne a ensuite été validé sur la piste à chemins serrés ; le combat décrit ici est en cours d'essai sur le Dohyo. Pour rejouer tous les bancs : ouvrir ModelSim (livré avec Quartus), File &gt; Change Directory vers le dossier <code>sim/</code>, puis taper <code>do simuler.do</code> dans la console. Le script compile l'IP de l'ADC, les sources et les bancs, lance chaque banc et affiche un bilan (OK / ECHEC).</p>
 
 </body>
 </html>

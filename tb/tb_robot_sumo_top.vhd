@@ -11,7 +11,8 @@
 --                  peut lui envoyer 'c' ou 's' ;
 --                - la mesure du rapport cyclique PWM de chaque moteur.
 --                Scénario : message "Robot PRET !" au démarrage, combat
---                (attente, recherche, attaque, recul au bord), batterie vide,
+--                (attente, recherche, attaque de côté puis de face, recul au
+--                bord puis pivot vers le centre), batterie vide,
 --                reset par BP1 (nouveau message), suivi de ligne.
 --                "TEST OK" seulement si 0 échec.
 -- Entrées      : aucune (banc de test)
@@ -34,6 +35,9 @@ ARCHITECTURE tb_robot_sumo_top_arch OF tb_robot_sumo_top IS
   CONSTANT FILTRE_SIM    : NATURAL := 300;   -- 600 µs
   CONSTANT BORDURE_SIM   : NATURAL := 100;   -- 200 µs
   CONSTANT FIN_LIGNE_SIM : NATURAL := 200;   -- 400 µs
+  CONSTANT PIVOT_SIM     : NATURAL := 250;   -- 500 µs
+  CONSTANT FREIN_SIM     : NATURAL := 20;    -- 40 µs
+  CONSTANT ADV_SIM       : NATURAL := 50;    -- 100 µs
 
   CONSTANT DUREE_BIT : TIME := 104 us;       -- un bit série (52 cycles de 2 µs)
   CONSTANT ATTENDU   : STRING := "Robot PRET !" & CHARACTER'VAL(10) & CHARACTER'VAL(13);
@@ -42,7 +46,7 @@ ARCHITECTURE tb_robot_sumo_top_arch OF tb_robot_sumo_top IS
   CONSTANT NOIR    : NATURAL := 3200;
   CONSTANT CLAIR   : NATURAL := 400;
   CONSTANT BAT_OK  : NATURAL := 3200;
-  CONSTANT BAT_BAS : NATURAL := 2400;
+  CONSTANT BAT_BAS : NATURAL := 2000;   -- sous 6,0 V : vide même moteurs en marche
 
   SIGNAL clock_50    : STD_LOGIC := '0';
   SIGNAL bp1_b       : STD_LOGIC := '1';
@@ -68,9 +72,12 @@ ARCHITECTURE tb_robot_sumo_top_arch OF tb_robot_sumo_top IS
 BEGIN
 
   u_robot : ENTITY WORK.robot_sumo_top
-    GENERIC MAP (RESET_CYCLES_G => RESET_SIM, ATTENTE_COMBAT_CYCLES_G => ATTENTE_SIM,
+    GENERIC MAP (RESET_CYCLES_G => RESET_SIM, APPUI_BP1_CYCLES_G => 100,
+                 ATTENTE_COMBAT_CYCLES_G => ATTENTE_SIM,
                  CLIGNO_DEMI_CYCLES_G => CLIGNO_SIM, FILTRE_BATT_CYCLES_G => FILTRE_SIM,
-                 BORDURE_MAINTIEN_CYCLES_G => BORDURE_SIM, FIN_LIGNE_CYCLES_G => FIN_LIGNE_SIM)
+                 BORDURE_MAINTIEN_CYCLES_G => BORDURE_SIM, FIN_LIGNE_CYCLES_G => FIN_LIGNE_SIM,
+                 PIVOT_BORDURE_CYCLES_G => PIVOT_SIM, FREIN_BORDURE_CYCLES_G => FREIN_SIM,
+                 ADV_MAINTIEN_CYCLES_G => ADV_SIM)
     PORT MAP (clock_50 => clock_50, bp1_b => bp1_b, key0_b => key0_b, key1_b => key1_b,
               ir_gauche_b => ir_gauche_b,
               ir_droit_b => ir_droit_b, uart_rx => uart_rx, uart_tx => uart_tx,
@@ -187,27 +194,39 @@ BEGIN
     moteurs('1', '1', 0, 0, "démarrage");
 
     ----------------------------------------------------------------------------
-    -- 2. Combat : 'c', attente immobile, puis rotation de recherche.
+    -- 2. Combat : 'c', attente immobile, puis arc de recherche.
     ----------------------------------------------------------------------------
     pc_envoie('c');
     WAIT FOR 20 us;
     verifier(led(6 DOWNTO 5) = "01", "LED du mode combat éteinte");
     moteurs('1', '1', 0, 0, "attente de 5 s");
     WAIT FOR ATTENTE_SIM * 2 us;
-    moteurs('1', '0', 40, 40, "recherche : rotation sur place");
+    moteurs('1', '1', 85, 70, "recherche : arc à droite");
 
-    -- 3. Adversaire vu par le capteur gauche : attaque.
+    -- 3. Adversaire vu par le capteur gauche seul : visée (pivot sur place
+    --    à gauche), puis vu par les deux capteurs : charge tout droit.
+    --    L'accélération change de palier toutes les 20 ms : sur ces 600 µs,
+    --    la charge reste à sa vitesse de départ (100 %).
     ir_gauche_b <= '0';
     WAIT FOR 300 us;
-    moteurs('1', '1', 100, 100, "attaque");
+    moteurs('0', '1', 85, 85, "visée : adversaire à gauche");
+    ir_droit_b <= '0';
+    WAIT FOR 300 us;
+    moteurs('1', '1', 75, 75, "charge : adversaire en face");
 
-    -- 4. Capteur gauche sur la bordure claire : recul.
+    -- 4. Capteur gauche sur la bordure claire : recul, puis pivot à droite
+    --    (à l'opposé du bord) une fois la bordure relâchée, puis recherche.
     voie(4, CLAIR);
     WAIT FOR 300 us;
-    moteurs('0', '0', 70, 70, "recul au bord du Dohyo");
+    moteurs('0', '0', 80, 80, "recul au bord du Dohyo (après la pause)");
     verifier(led(4) = '0', "LED du capteur gauche allumée sur le clair");
     voie(4, NOIR);
     ir_gauche_b <= '1';
+    ir_droit_b  <= '1';
+    WAIT FOR BORDURE_SIM * 2 us + 100 us;
+    moteurs('1', '0', 90, 90, "pivot vers le centre après le recul");
+    WAIT FOR PIVOT_SIM * 2 us;
+    moteurs('1', '1', 85, 70, "arc de recherche après l'évitement");
 
     -- 5. Batterie vide : moteurs arrêtés, LED7 clignote.
     --    Délai : filtre, plus un tour d'ADC et une période PWM (300 µs).
@@ -246,7 +265,7 @@ BEGIN
     pc_envoie('s');
     WAIT FOR 300 us;
     verifier(led(6 DOWNTO 5) = "10", "LED du mode suiveur éteinte");
-    moteurs('1', '1', 72, 72, "suivi de ligne tout droit");
+    moteurs('1', '1', 80, 80, "suivi de ligne tout droit");
 
     -- Ligne sous le capteur centre gauche : virage doux à gauche.
     voie(2, CLAIR);

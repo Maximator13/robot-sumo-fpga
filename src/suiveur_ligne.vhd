@@ -81,8 +81,15 @@ ARCHITECTURE suiveur_ligne_arch OF suiveur_ligne IS
   -- étroits : 50 / 35 / 25 trop lent (suit mal), 61 / 43 / 30 puis
   -- 66 / 46 / 32 bons mais pas assez rapides.
   CONSTANT VITESSE_ARRET  : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(0, 7);
-  CONSTANT VITESSE_SUIVI  : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(72, 7);  -- ligne droite
+  CONSTANT VITESSE_SUIVI  : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(72, 7);  -- roue extérieure en virage
+  -- Ligne droite (les deux roues au même régime) : 72 % validé, passé à
+  -- 80 % pour aller plus vite. Sur l'ancienne piste, 80 % et plus faisait
+  -- cabrer le robot : redescendre à 76 % si c'est le cas.
+  CONSTANT VITESSE_LIGNE_DROITE : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(80, 7);
   CONSTANT VITESSE_LEGER  : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(50, 7);  -- roue intérieure, léger écart
+  -- Léger écart en ligne droite (roue extérieure à VITESSE_LIGNE_DROITE) :
+  -- même rapport que 50 / 72, soit 80 x 50 / 72 = 56 %.
+  CONSTANT VITESSE_LEGER_DROITE : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(56, 7);
   CONSTANT VITESSE_VIRAGE : UNSIGNED(6 DOWNTO 0) := TO_UNSIGNED(35, 7);  -- roue intérieure, avance lente
   -- Pivot sur place (ligne perdue d'un côté, demi-tour) : une roue en
   -- arrière, l'autre en avant, toutes deux à cette vitesse.
@@ -126,6 +133,7 @@ ARCHITECTURE suiveur_ligne_arch OF suiveur_ligne IS
   SIGNAL arreter_g     : STD_LOGIC;   -- roue gauche arrêtée (virage serré)
   SIGNAL arreter_d     : STD_LOGIC;   -- roue droite arrêtée (virage serré)
   SIGNAL moteurs_coupes: STD_LOGIC;   -- robot à l'arrêt
+  SIGNAL ligne_droite  : STD_LOGIC;   -- suivi sans virage (au plus un léger écart)
 
 BEGIN
 
@@ -296,16 +304,36 @@ BEGIN
   avance_gauche <= NOT pivot_gauche;
   avance_droite <= NOT pivot_droit;
 
-  -- Vitesses : arrêt, vitesse réduite, vitesse légère, ou vitesse de suivi.
+  -- Ligne droite : suivi sans roue ralentie ni arrêtée. Les légers écarts
+  -- (ligne entre le centre et un capteur centre-côté) en font partie : en
+  -- ligne droite, le robot oscille sans cesse entre centré et léger écart.
+  -- Si ces écarts sortaient du régime « ligne droite », les deux roues
+  -- ralentiraient à chaque oscillation (80/80 puis 50/72) et le robot
+  -- accélérerait puis freinerait en boucle. Ici, la roue extérieure reste à
+  -- VITESSE_LIGNE_DROITE et seule la roue intérieure ralentit un peu.
+  -- En virage, la roue extérieure garde VITESSE_SUIVI : les virages validés
+  -- ne changent pas.
+  ligne_droite <= '1' WHEN etat = SUIVI
+                       AND ralentir_g = '0' AND ralentir_d = '0'
+                       AND arreter_g  = '0' AND arreter_d  = '0'
+                  ELSE '0';
+
+  -- Vitesses : arrêt, pivot, vitesse réduite, vitesse légère (en ligne
+  -- droite ou non), ligne droite, ou vitesse de suivi (roue extérieure d'un
+  -- virage).
   vitesse_gauche <= VITESSE_ARRET     WHEN moteurs_coupes = '1' OR arreter_g = '1' ELSE
                     VITESSE_PIVOT     WHEN pivot_gauche = '1' OR pivot_droit = '1' ELSE
                     VITESSE_VIRAGE    WHEN ralentir_g = '1' ELSE
+                    VITESSE_LEGER_DROITE WHEN corriger_g = '1' AND ligne_droite = '1' ELSE
                     VITESSE_LEGER     WHEN corriger_g = '1' ELSE
+                    VITESSE_LIGNE_DROITE WHEN ligne_droite = '1' ELSE
                     VITESSE_SUIVI;
   vitesse_droite <= VITESSE_ARRET     WHEN moteurs_coupes = '1' OR arreter_d = '1' ELSE
                     VITESSE_PIVOT     WHEN pivot_gauche = '1' OR pivot_droit = '1' ELSE
                     VITESSE_VIRAGE    WHEN ralentir_d = '1' ELSE
+                    VITESSE_LEGER_DROITE WHEN corriger_d = '1' AND ligne_droite = '1' ELSE
                     VITESSE_LEGER     WHEN corriger_d = '1' ELSE
+                    VITESSE_LIGNE_DROITE WHEN ligne_droite = '1' ELSE
                     VITESSE_SUIVI;
 
 END ARCHITECTURE suiveur_ligne_arch;

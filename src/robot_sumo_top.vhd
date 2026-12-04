@@ -35,9 +35,14 @@
 --                adc_saddr / adc_sclk (ADC), led (8 LED).
 -- Génériques   : durées en cycles, valeurs réelles par défaut (réduites par
 --                le banc de test) : RESET_CYCLES_G (1 ms à 50 MHz),
+--                APPUI_BP1_CYCLES_G (10 ms à 50 MHz, filtre de BP1),
 --                ATTENTE_COMBAT_CYCLES_G (5 s), CLIGNO_DEMI_CYCLES_G (0,5 s),
 --                FILTRE_BATT_CYCLES_G (1 s), BORDURE_MAINTIEN_CYCLES_G
---                (300 ms), FIN_LIGNE_CYCLES_G (200 ms), à 500 kHz.
+--                (300 ms), FIN_LIGNE_CYCLES_G (200 ms), PIVOT_BORDURE_CYCLES_G
+--                (300 ms, pivot du combat après le recul),
+--                FREIN_BORDURE_CYCLES_G (50 ms, moteurs coupés au bord avant
+--                le recul du combat), ADV_MAINTIEN_CYCLES_G
+--                (100 ms, maintien de la détection de l'adversaire), à 500 kHz.
 --------------------------------------------------------------------------------
 LIBRARY IEEE;
 USE IEEE.STD_LOGIC_1164.ALL;
@@ -46,11 +51,15 @@ USE IEEE.NUMERIC_STD.ALL;
 ENTITY robot_sumo_top IS
   GENERIC (
     RESET_CYCLES_G            : NATURAL := 50_000;
+    APPUI_BP1_CYCLES_G        : NATURAL := 500_000;
     ATTENTE_COMBAT_CYCLES_G   : NATURAL := 2_500_000;
     CLIGNO_DEMI_CYCLES_G      : NATURAL := 250_000;
     FILTRE_BATT_CYCLES_G      : NATURAL := 500_000;
     BORDURE_MAINTIEN_CYCLES_G : NATURAL := 150_000;
-    FIN_LIGNE_CYCLES_G        : NATURAL := 100_000
+    FIN_LIGNE_CYCLES_G        : NATURAL := 100_000;
+    PIVOT_BORDURE_CYCLES_G    : NATURAL := 150_000;
+    FREIN_BORDURE_CYCLES_G    : NATURAL := 25_000;
+    ADV_MAINTIEN_CYCLES_G     : NATURAL := 50_000
   );
   PORT (
     clock_50       : IN  STD_LOGIC;                      -- oscillateur 50 MHz
@@ -95,10 +104,12 @@ ARCHITECTURE robot_sumo_top_arch OF robot_sumo_top IS
   -- Informations capteurs et batterie.
   SIGNAL s_sol_noir      : STD_LOGIC_VECTOR(4 DOWNTO 0);
   SIGNAL s_bordure       : STD_LOGIC;
-  SIGNAL s_adversaire    : STD_LOGIC;
+  SIGNAL s_adv_gauche    : STD_LOGIC;
+  SIGNAL s_adv_droit     : STD_LOGIC;
   SIGNAL s_code_batterie : UNSIGNED(11 DOWNTO 0);
   SIGNAL s_led7          : STD_LOGIC;
   SIGNAL s_batt_vide     : STD_LOGIC;
+  SIGNAL s_moteurs_actifs : STD_LOGIC;   -- au moins un moteur commandé
 
   -- Liaison série.
   SIGNAL s_rx_dv     : STD_LOGIC;
@@ -132,7 +143,8 @@ ARCHITECTURE robot_sumo_top_arch OF robot_sumo_top IS
   -- Déclaration des composants (cours VHDL §7.1).
   ------------------------------------------------------------------------------
   COMPONENT circuit_reset IS
-    GENERIC (RESET_CYCLES_G : NATURAL);
+    GENERIC (RESET_CYCLES_G : NATURAL;
+             APPUI_CYCLES_G : NATURAL);
     PORT (clk_in : IN  STD_LOGIC;
           bp_in  : IN  STD_LOGIC;
           rst_b  : OUT STD_LOGIC);
@@ -164,7 +176,8 @@ ARCHITECTURE robot_sumo_top_arch OF robot_sumo_top IS
   END COMPONENT adc_ctrl;
 
   COMPONENT detection_capteurs IS
-    GENERIC (BORDURE_MAINTIEN_CYCLES_G : NATURAL);
+    GENERIC (BORDURE_MAINTIEN_CYCLES_G : NATURAL;
+             ADV_MAINTIEN_CYCLES_G     : NATURAL);
     PORT (clk                  : IN  STD_LOGIC;
           rst_b                : IN  STD_LOGIC;
           ch_batterie          : IN  STD_LOGIC_VECTOR(11 DOWNTO 0);
@@ -177,7 +190,8 @@ ARCHITECTURE robot_sumo_top_arch OF robot_sumo_top IS
           ir_droit_b           : IN  STD_LOGIC;
           sol_noir             : OUT STD_LOGIC_VECTOR(4 DOWNTO 0);
           bordure              : OUT STD_LOGIC;
-          adversaire           : OUT STD_LOGIC;
+          adv_gauche           : OUT STD_LOGIC;
+          adv_droit            : OUT STD_LOGIC;
           code_batterie        : OUT UNSIGNED(11 DOWNTO 0));
   END COMPONENT detection_capteurs;
 
@@ -187,6 +201,7 @@ ARCHITECTURE robot_sumo_top_arch OF robot_sumo_top IS
     PORT (clk           : IN  STD_LOGIC;
           rst_b         : IN  STD_LOGIC;
           code_batterie : IN  UNSIGNED(11 DOWNTO 0);
+          moteurs_actifs : IN STD_LOGIC;
           led7          : OUT STD_LOGIC;
           batt_vide     : OUT STD_LOGIC);
   END COMPONENT batterie_monitor;
@@ -237,13 +252,18 @@ ARCHITECTURE robot_sumo_top_arch OF robot_sumo_top IS
   END COMPONENT selection_mode;
 
   COMPONENT fsm_combat IS
-    GENERIC (ATTENTE_CYCLES_G : NATURAL);
+    GENERIC (ATTENTE_CYCLES_G : NATURAL;
+             PIVOT_CYCLES_G   : NATURAL;
+             FREIN_CYCLES_G   : NATURAL);
     PORT (clk            : IN  STD_LOGIC;
           rst_b          : IN  STD_LOGIC;
           actif          : IN  STD_LOGIC;
-          adversaire     : IN  STD_LOGIC;
+          adv_gauche     : IN  STD_LOGIC;
+          adv_droit      : IN  STD_LOGIC;
           bordure        : IN  STD_LOGIC;
+          sol_noir       : IN  STD_LOGIC_VECTOR(4 DOWNTO 0);
           batt_vide      : IN  STD_LOGIC;
+          code_batterie  : IN  UNSIGNED(11 DOWNTO 0);
           avance_gauche  : OUT STD_LOGIC;
           avance_droite  : OUT STD_LOGIC;
           vitesse_gauche : OUT UNSIGNED(6 DOWNTO 0);
@@ -276,7 +296,7 @@ BEGIN
   -- Reset et horloge système (50 MHz)
   ------------------------------------------------------------------------------
   u_circuit_reset : circuit_reset
-    GENERIC MAP (RESET_CYCLES_G => RESET_CYCLES_G)
+    GENERIC MAP (RESET_CYCLES_G => RESET_CYCLES_G, APPUI_CYCLES_G => APPUI_BP1_CYCLES_G)
     PORT MAP (clk_in => clock_50, bp_in => bp1_b, rst_b => s_rst_b);
 
   u_diviseur_frequence : diviseur_frequence
@@ -302,19 +322,22 @@ BEGIN
   -- Câblage des voies (schéma de la carte d'interface) : 0 batterie,
   -- 1 centre gauche, 2 centre, 3 centre droit, 4 gauche, 5 droit.
   u_detection_capteurs : detection_capteurs
-    GENERIC MAP (BORDURE_MAINTIEN_CYCLES_G => BORDURE_MAINTIEN_CYCLES_G)
+    GENERIC MAP (BORDURE_MAINTIEN_CYCLES_G => BORDURE_MAINTIEN_CYCLES_G,
+                 ADV_MAINTIEN_CYCLES_G     => ADV_MAINTIEN_CYCLES_G)
     PORT MAP (clk => s_clk_500k, rst_b => s_rst_b,
               ch_batterie => s_ch0, ch_sol_centre_gauche => s_ch1,
               ch_sol_centre => s_ch2, ch_sol_centre_droit => s_ch3,
               ch_sol_gauche => s_ch4, ch_sol_droit => s_ch5,
               ir_gauche_b => ir_gauche_b, ir_droit_b => ir_droit_b,
               sol_noir => s_sol_noir, bordure => s_bordure,
-              adversaire => s_adversaire, code_batterie => s_code_batterie);
+              adv_gauche => s_adv_gauche, adv_droit => s_adv_droit,
+              code_batterie => s_code_batterie);
 
   u_batterie_monitor : batterie_monitor
     GENERIC MAP (CLIGNO_DEMI_CYCLES_G => CLIGNO_DEMI_CYCLES_G,
                  FILTRE_BATT_CYCLES_G => FILTRE_BATT_CYCLES_G)
     PORT MAP (clk => s_clk_500k, rst_b => s_rst_b, code_batterie => s_code_batterie,
+              moteurs_actifs => s_moteurs_actifs,
               led7 => s_led7, batt_vide => s_batt_vide);
 
   ------------------------------------------------------------------------------
@@ -356,9 +379,13 @@ BEGIN
   -- Comportements (machines à états)
   ------------------------------------------------------------------------------
   u_fsm_combat : fsm_combat
-    GENERIC MAP (ATTENTE_CYCLES_G => ATTENTE_COMBAT_CYCLES_G)
+    GENERIC MAP (ATTENTE_CYCLES_G => ATTENTE_COMBAT_CYCLES_G,
+                 PIVOT_CYCLES_G   => PIVOT_BORDURE_CYCLES_G,
+                 FREIN_CYCLES_G   => FREIN_BORDURE_CYCLES_G)
     PORT MAP (clk => s_clk_500k, rst_b => s_rst_b, actif => s_mode_combat,
-              adversaire => s_adversaire, bordure => s_bordure, batt_vide => s_batt_vide,
+              adv_gauche => s_adv_gauche, adv_droit => s_adv_droit,
+              bordure => s_bordure, sol_noir => s_sol_noir, batt_vide => s_batt_vide,
+              code_batterie => s_code_batterie,
               avance_gauche => s_combat_avance_g, avance_droite => s_combat_avance_d,
               vitesse_gauche => s_combat_vitesse_g, vitesse_droite => s_combat_vitesse_d);
 
@@ -378,6 +405,10 @@ BEGIN
   s_avance_d  <= s_combat_avance_d  WHEN s_mode_combat = '1' ELSE s_suiv_avance_d;
   s_vitesse_g <= s_combat_vitesse_g WHEN s_mode_combat = '1' ELSE s_suiv_vitesse_g;
   s_vitesse_d <= s_combat_vitesse_d WHEN s_mode_combat = '1' ELSE s_suiv_vitesse_d;
+
+  -- Moteurs en marche : la surveillance batterie tolère alors la chute de
+  -- tension due au courant des moteurs (voir batterie_monitor).
+  s_moteurs_actifs <= '1' WHEN s_vitesse_g /= 0 OR s_vitesse_d /= 0 ELSE '0';
 
   -- PWM 5 kHz sur les entrées ENABLE du pont en H : '0' = moteur arrêté.
   u_pwm_gauche : pwm_gen

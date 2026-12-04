@@ -15,14 +15,26 @@
 --                  en %. La pente 90 / 745 est approchée par 31 / 256 : diviser
 --                  par 256 revient à décaler de 8 bits, sans diviseur
 --                  matériel. Le résultat est envoyé à un générateur PWM.
---                - Batterie vide : si le code reste sous 2689 pendant
+--                - Batterie vide : si le code reste sous le seuil pendant
 --                  FILTRE_BATT_CYCLES_G cycles consécutifs, batt_vide passe à
 --                  '1' jusqu'au reset. Le filtre ignore les chutes brèves
 --                  (démarrage des moteurs).
+--                - Seuil selon la charge : les piles ont une résistance
+--                  interne, leur tension chute quand les moteurs tirent du
+--                  courant (en combat, moteurs bloqués contre l'adversaire,
+--                  la chute dure plusieurs secondes). Le seuil de 7,2 V du
+--                  cahier des charges (code 2689) est la tension des piles
+--                  au repos : il s'applique moteurs arrêtés. Moteurs en
+--                  marche, on tolère la chute due à la charge jusqu'à 6,0 V
+--                  (code 2193). Sans cela, une poussée de plus d'1 s
+--                  déclarait la batterie vide et arrêtait le robot pour de
+--                  bon, piles pourtant chargées.
 --                - Clignotement : batterie vide, LED7 alterne
 --                  CLIGNO_DEMI_CYCLES_G cycles allumée puis éteinte.
 -- Entrées      : clk, rst_b    : horloge 500 kHz, reset asynchrone actif à '0'.
 --                code_batterie : code ADC de la tension batterie.
+--                moteurs_actifs : '1' quand au moins un moteur est commandé
+--                                 (vitesse non nulle).
 -- Sorties      : led7      : témoin de batterie (PWM ou clignotement).
 --                batt_vide : '1' quand la batterie est vide (moteurs arrêtés).
 -- Génériques   : CLIGNO_DEMI_CYCLES_G : demi-période du clignotement
@@ -43,6 +55,7 @@ ENTITY batterie_monitor IS
     clk           : IN  STD_LOGIC;               -- horloge système 500 kHz
     rst_b         : IN  STD_LOGIC;               -- reset asynchrone, actif à '0'
     code_batterie : IN  UNSIGNED(11 DOWNTO 0);   -- tension batterie (code ADC)
+    moteurs_actifs : IN STD_LOGIC;               -- moteurs en marche
     led7          : OUT STD_LOGIC;               -- témoin batterie
     batt_vide     : OUT STD_LOGIC                -- batterie vide
   );
@@ -53,6 +66,12 @@ ARCHITECTURE batterie_monitor_arch OF batterie_monitor IS
   -- Codes ADC à 9 V (LED7 à 100 %) et à 7,2 V (10 %, seuil batterie vide).
   CONSTANT BAT_CODE_MAX : NATURAL := 3434;
   CONSTANT BAT_CODE_MIN : NATURAL := 2689;
+  -- Seuil moteurs en marche (CALIBRATION) : 6,0 V, soit
+  -- (6,0 - 0,7) / 3 x 4096 / 3,3 = 2193.
+  CONSTANT BAT_CODE_MIN_CHARGE : NATURAL := 2193;
+
+  -- Seuil de batterie vide retenu selon l'état des moteurs.
+  SIGNAL seuil_vide : NATURAL RANGE 0 TO 4095;
 
   -- Rapport cyclique de LED7 calculé (combinatoire) puis registré.
   SIGNAL duty_calcule : NATURAL RANGE 0 TO 100;
@@ -84,6 +103,9 @@ BEGIN
                   10  WHEN TO_INTEGER(code_batterie) <  BAT_CODE_MIN ELSE
                   10 + ((TO_INTEGER(code_batterie) - BAT_CODE_MIN) * 31) / 256;
 
+  -- Seuil : 7,2 V au repos, 6,0 V quand les moteurs tirent du courant.
+  seuil_vide <= BAT_CODE_MIN_CHARGE WHEN moteurs_actifs = '1' ELSE BAT_CODE_MIN;
+
   surveillance : PROCESS (clk, rst_b)
   BEGIN
     IF rst_b = '0' THEN
@@ -101,7 +123,7 @@ BEGIN
       -- Filtre : batterie vide après FILTRE_BATT_CYCLES_G cycles consécutifs
       -- sous le seuil ; une seule mesure correcte relance le décompte.
       IF batt_vide_reg = '0' THEN
-        IF TO_INTEGER(code_batterie) < BAT_CODE_MIN THEN
+        IF TO_INTEGER(code_batterie) < seuil_vide THEN
           IF duree_sous_seuil = FILTRE_BATT_CYCLES_G - 1 THEN
             batt_vide_reg <= '1';
           ELSE

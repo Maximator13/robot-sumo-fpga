@@ -30,6 +30,7 @@ ARCHITECTURE tb_batterie_monitor_arch OF tb_batterie_monitor IS
   SIGNAL clk       : STD_LOGIC := '0';
   SIGNAL rst_b     : STD_LOGIC := '0';
   SIGNAL code      : UNSIGNED(11 DOWNTO 0) := TO_UNSIGNED(3434, 12);
+  SIGNAL moteurs   : STD_LOGIC := '0';
   SIGNAL led7      : STD_LOGIC;
   SIGNAL batt_vide : STD_LOGIC;
   SIGNAL fin_simu  : BOOLEAN := FALSE;
@@ -38,7 +39,7 @@ BEGIN
 
   u_batterie : ENTITY WORK.batterie_monitor
     GENERIC MAP (CLIGNO_DEMI_CYCLES_G => CLIGNO_SIM, FILTRE_BATT_CYCLES_G => FILTRE_SIM)
-    PORT MAP (clk => clk, rst_b => rst_b, code_batterie => code,
+    PORT MAP (clk => clk, rst_b => rst_b, code_batterie => code, moteurs_actifs => moteurs,
               led7 => led7, batt_vide => batt_vide);
 
   horloge : PROCESS
@@ -107,6 +108,16 @@ BEGIN
     END LOOP;
     verifier(batt_vide = '0', "batterie déclarée vide sur une baisse brève");
 
+    -- Moteurs en marche : chute prolongée à 6,5 V (code 2400) due au
+    -- courant, au-dessus du seuil sous charge de 6,0 V : pas vide.
+    moteurs <= '1';
+    code    <= TO_UNSIGNED(2400, 12);
+    FOR i IN 1 TO 2 * FILTRE_SIM LOOP
+      WAIT UNTIL RISING_EDGE(clk);
+    END LOOP;
+    verifier(batt_vide = '0', "batterie déclarée vide sur une chute sous charge");
+    moteurs <= '0';
+
     -- Baisse prolongée : batterie vide, LED7 clignote.
     code <= TO_UNSIGNED(2400, 12);
     FOR i IN 1 TO FILTRE_SIM + 5 LOOP
@@ -126,6 +137,15 @@ BEGIN
     rst_b <= '0';
     WAIT FOR 5 us;
     verifier(batt_vide = '0', "le reset n'efface pas la batterie vide");
+
+    -- Moteurs en marche, tension sous 6,0 V (code 2000) : vraiment vide.
+    rst_b   <= '1';
+    moteurs <= '1';
+    code    <= TO_UNSIGNED(2000, 12);
+    FOR i IN 1 TO FILTRE_SIM + 5 LOOP
+      WAIT UNTIL RISING_EDGE(clk);
+    END LOOP;
+    verifier(batt_vide = '1', "batterie non déclarée vide sous 6,0 V, moteurs en marche");
 
     IF nb_echecs = 0 THEN
       REPORT "TEST OK : tb_batterie_monitor (" & INTEGER'IMAGE(nb_controles) & " controles)" SEVERITY NOTE;

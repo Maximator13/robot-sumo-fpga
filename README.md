@@ -8,22 +8,26 @@ Le FPGA Cyclone IV E (EP4CE22F17C6N) d'une carte Terasic DE0-Nano pilote un robo
 
 | Commande PC | Bouton DE0-Nano | Mode |
 |---|---|---|
-| `c` | KEY1 | Combat SUMO : attente réglementaire de 5 s, recherche de l'adversaire, attaque, évitement de la bordure du Dohyo |
+| `c` | KEY1 | Combat SUMO : attente réglementaire de 5 s, recherche de l'adversaire en longs arcs de cercle, visée puis charge, évitement de la bordure du Dohyo |
 | `s` | KEY0 | Suiveur de ligne : course sur la piste « EMA », 2 allers-retours puis arrêt au point de départ |
 
 À la mise sous tension (et après un appui sur BP1), le robot envoie `Robot PRET !` au PC puis attend une commande.
 
 ## Fonctionnalités
 
-- Circuit de reset : `rst_b` à '0' pendant 1 ms à la mise sous tension et après un appui sur BP1.
+- Circuit de reset : `rst_b` à '0' pendant 1 ms à la mise sous tension et après un appui sur BP1 d'au moins 10 ms (un parasite sur le fil de BP1 ne relance plus le robot).
 - Horloge système de 500 kHz obtenue par division de l'oscillateur 50 MHz.
 - Lecture en boucle des 8 voies de l'ADC128S022 (batterie et 5 capteurs de sol) par l'IP « ADC Controller for DE-series Boards ».
-- Machine à états du combat conforme au diagramme du cahier des charges (6 états).
-- Machine à états du suivi de ligne : correction par paliers, roue intérieure arrêtée en virage serré (aucune marche arrière tant que la ligne est vue), lignes voisines ignorées, pivot sur place quand la ligne est perdue, angles droits, demi-tour aux extrémités, arrêt après 4 extrémités.
+- Machine à états du combat conforme au diagramme du cahier des charges (6 états) :
+  - recherche en longs arcs de cercle, côté inversé toutes les 3 s (trajet en S), roue extérieure qui accélère jusqu'au milieu de l'arc puis ralentit ;
+  - capteurs IR gauche et droit séparés : visée (pivot sur place vers l'adversaire vu d'un seul côté), puis charge avec accélération exponentielle (75, 84, 94, 100 %) ;
+  - bélier : bloqué nez à nez (chute de tension des piles), le robot recule 150 ms puis recharge ;
+  - au bord : pause moteurs coupés 50 ms, recul, puis pivot à l'opposé du bord ; le bord passe avant l'adversaire.
+- Machine à états du suivi de ligne : 80 % en ligne droite, correction par paliers, roue intérieure arrêtée en virage serré (aucune marche arrière tant que la ligne est vue), lignes voisines ignorées, pivot sur place quand la ligne est perdue, angles droits, demi-tour aux extrémités, arrêt après 4 extrémités.
 - Capteurs de sol avec hystérésis (trigger de Schmitt) : deux seuils noir / blanc, pas d'oscillation au bord de la ligne.
 - Choix du mode sans PC : KEY0 = suiveur, KEY1 = combat (boutons synchronisés par 2 bascules).
 - Commande des moteurs par PWM 5 kHz sur les entrées ENABLE du pont en H L293D.
-- Surveillance de la batterie : LED7 en PWM proportionnelle à la tension (10 % à 7,2 V, 100 % à 9 V) ; sous 7,2 V, LED7 clignote à 1 Hz et les moteurs sont arrêtés.
+- Surveillance de la batterie : LED7 en PWM proportionnelle à la tension (10 % à 7,2 V, 100 % à 9 V) ; batterie vide (sous 7,2 V moteurs arrêtés, sous 6,0 V moteurs en marche, pendant 1 s) : LED7 clignote à 1 Hz et les moteurs sont arrêtés. Le seuil sous charge tolère la chute de tension due au courant des moteurs.
 - Liaison série 9600 bauds, 8 bits, sans parité, 1 bit de stop (modules UART fournis, commentés).
 
 ## Architecture
@@ -31,23 +35,24 @@ Le FPGA Cyclone IV E (EP4CE22F17C6N) d'une carte Terasic DE0-Nano pilote un robo
 ```
 CLOCK_50 ─► circuit_reset ─► rst_b ─────────────────────────────► tous les modules
          └► diviseur_frequence ─► clk_500KHz ───────────────────► domaine 500 kHz
-ADC ◄──► adc_ctrl (IP) ─► detection_capteurs ─► sol, bordure, adversaire ─► fsm_combat / suiveur_ligne
+ADC ◄──► adc_ctrl (IP) ─► detection_capteurs ─► sol, bordure, adv_gauche/droit ─► fsm_combat / suiveur_ligne
                                      └► code batterie ─► batterie_monitor ─► LED7, batt_vide
+                                                     └──────────────────────────► fsm_combat (bélier)
 PC ─► UART_RX ─► selection_mode ─► mode ────────────────► aiguillage ─► pwm_gen x2 ─► moteurs
 PC ◄─ UART_TX ◄─ message_demarrage
 ```
 
 | Module | Horloge | Rôle |
 |---|---|---|
-| `circuit_reset` | 50 MHz | Reset général de 1 ms, BP1 synchronisé par 2 bascules |
+| `circuit_reset` | 50 MHz | Reset général de 1 ms, BP1 synchronisé par 2 bascules et filtré (appui de 10 ms minimum) |
 | `diviseur_frequence` | 50 MHz | Horloge système 500 kHz (division par 100) |
 | `adc_ctrl` (IP) | 50 MHz | Lecture SPI des 8 voies de l'ADC (SCLK 3,125 MHz) |
-| `detection_capteurs` | 500 kHz | Noir / clair avec hystérésis (trigger de Schmitt), signal de bordure, détection de l'adversaire (capteurs IR synchronisés) |
-| `batterie_monitor` | 500 kHz | LED7 (PWM ou clignotement), détection de batterie vide |
+| `detection_capteurs` | 500 kHz | Noir / clair avec hystérésis (trigger de Schmitt), signal de bordure, adversaire à gauche et à droite (capteurs IR synchronisés, maintenus 100 ms) |
+| `batterie_monitor` | 500 kHz | LED7 (PWM ou clignotement), détection de batterie vide (seuil selon que les moteurs tournent) |
 | `UART_RX`, `UART_TX` | 500 kHz | Réception et émission série |
 | `message_demarrage` | 500 kHz | Envoi de `Robot PRET !\n\r` après chaque reset |
 | `selection_mode` | 500 kHz | Choix du mode par les caractères `c` et `s` |
-| `fsm_combat` | 500 kHz | Machine à états du combat SUMO |
+| `fsm_combat` | 500 kHz | Machine à états du combat SUMO, et ses mécanismes annexes (rampe de charge, profil des arcs, pause au bord, bélier) |
 | `suiveur_ligne` | 500 kHz | Machine à états du suivi de ligne |
 | `pwm_gen` | 500 kHz | PWM 5 kHz (moteurs et LED7) |
 | `robot_sumo_top` | - | Assemblage structurel, aiguillage des commandes moteurs |
@@ -79,7 +84,7 @@ Le détail (schéma des blocs, machines à états, ressources) est dans [`livrab
 2. Lancer la compilation complète (Processing > Start Compilation).
 3. Résultat attendu : 0 erreur, aucun latch, toutes les marges de timing positives. Les broches sont visibles dans Assignments > Pin Planner.
 
-Ressources utilisées : 820 éléments logiques sur 22 320 (4 %), 519 registres, 24 broches.
+Ressources utilisées : 1 135 éléments logiques sur 22 320 (5 %), 661 registres, 24 broches.
 
 ## Simuler
 
@@ -112,9 +117,17 @@ Chaque module garde ses propres constantes, documentées en tête de fichier (pa
 | Constante (fichier) | Valeur par défaut | Réglage |
 |---|---|---|
 | `SEUIL_NOIR_G`, `SEUIL_BLANC_G` (`detection_capteurs`) | 2200, 1900 | Seuils haut et bas du trigger de Schmitt : LED0 à LED4 allumées sur noir, éteintes sur la bordure beige et sur le blanc ; zone trop large = zigzag, trop étroite = à-coups |
-| `DIR_AVANT_GAUCHE`, `DIR_AVANT_DROIT` (`robot_sumo_top`) | '1', '1' | En recherche, la roue gauche doit avancer et la droite reculer ; inverser la constante de la roue fautive |
-| `VITESSE_*` (`fsm_combat`) | 100 / 40 / 70 % | Attaque, recherche, recul |
-| `VITESSE_*` (`suiveur_ligne`) | 72 / 50 / 35 %, pivot 75 % | Suivi en ligne droite ; roue intérieure en correction légère, en virage (arrêtée en virage serré) ; pivot sur place (ligne perdue, demi-tour) |
+| `DIR_AVANT_GAUCHE`, `DIR_AVANT_DROIT` (`robot_sumo_top`) | '1', '1' | En suiveur, sur une ligne droite, les deux roues doivent avancer ; inverser la constante de la roue qui recule |
+| `VITESSE_ARC_MIN`, `AMPLITUDE_ARC`, `VITESSE_ARC_INT` (`fsm_combat`) | 85, 15, 70 % | Arcs de recherche : roue extérieure de 85 à 100 %, roue intérieure 70 % (écart plus grand = arc plus serré) |
+| `ARC_CYCLES_G` (`fsm_combat`) | 1 500 000 (3 s) | Durée d'un arc avant de changer de côté (plus long = S plus larges) |
+| `VITESSE_VISEE` (`fsm_combat`) | 85 % | Pivot vers l'adversaire vu d'un seul côté |
+| `VITESSE_ATTAQUE_DEPART`, `RAMPE_CYCLES_G` (`fsm_combat`) | 75 %, 10 000 (20 ms) | Départ et paliers de la charge (100 % d'un coup fait cabrer le robot) |
+| `VITESSE_RECUL`, `VITESSE_DEMI_TOUR` (`fsm_combat`) | 80 %, 90 % | Recul au bord (et du bélier), pivot après le recul |
+| `FREIN_BORDURE_CYCLES_G` (`robot_sumo_top`) | 25 000 (50 ms) | Pause moteurs coupés au bord avant le recul : plus long si la carte redémarre au bord, plus court si le robot sort |
+| `PIVOT_BORDURE_CYCLES_G` (`robot_sumo_top`) | 150 000 (300 ms) | Durée du pivot après le recul |
+| `CHUTE_BLOCAGE`, `BLOCAGE_CYCLES_G`, `BELIER_RECUL_CYCLES_G` (`fsm_combat`) | 414 (1 V), 300 ms, 150 ms | Bélier : chute de tension qui signale le blocage, durée du blocage, durée du recul |
+| `ADV_MAINTIEN_CYCLES_G` (`robot_sumo_top`) | 50 000 (100 ms) | Maintien de la détection de l'adversaire (le capteur IR décroche par instants) |
+| `VITESSE_*` (`suiveur_ligne`) | 80 / 72 / 50 / 35 %, pivot 75 % | Ligne droite ; roue extérieure en virage ; roue intérieure en correction légère, en virage (arrêtée en virage serré) ; pivot sur place (ligne perdue, demi-tour) |
 | `BORDURE_MAINTIEN_CYCLES_G` (`robot_sumo_top`) | 150 000 (300 ms) | Durée du recul après détection de la bordure |
 | `FIN_LIGNE_CYCLES_G` (`robot_sumo_top`) | 100 000 (200 ms) | Durée de blanc considérée comme une extrémité de ligne, à ajuster sur la piste EMA |
 
@@ -132,7 +145,8 @@ Chaque version validée sur piste porte un tag et une [release](https://github.c
 
 | Version | Date | Validée sur |
 |---|---|---|
-| [v2.0.0](https://github.com/Maximator13/robot-sumo-fpga/releases/tag/v2.0.0) | 30/11/2026 | piste à chemins serrés (version actuelle du robot) |
+| Non publiée | 04/12/2026 | combat en cours d'essai sur le Dohyo (suiveur plus rapide en ligne droite, combat refait), voir [`CHANGELOG.md`](CHANGELOG.md) |
+| [v2.0.0](https://github.com/Maximator13/robot-sumo-fpga/releases/tag/v2.0.0) | 30/11/2026 | piste à chemins serrés (dernière version validée) |
 | [v1.0.0](https://github.com/Maximator13/robot-sumo-fpga/releases/tag/v1.0.0) | 27/11/2026 | ancienne piste |
 
 ## Contribuer

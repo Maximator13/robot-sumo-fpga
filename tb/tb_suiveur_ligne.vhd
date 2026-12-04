@@ -108,27 +108,27 @@ BEGIN
 
     -- Corrections selon la position de la ligne.
     actif <= '1';
-    tester("00100", '1', '1', 72, 72, "ligne au centre : tout droit");
+    tester("00100", '1', '1', 80, 80, "ligne au centre : tout droit");
     tester("01000", '1', '1', 35, 72, "ligne au centre gauche : virage doux à gauche");
-    tester("01100", '1', '1', 50, 72, "ligne entre centre et centre gauche : correction légère");
-    tester("00110", '1', '1', 72, 50, "ligne entre centre et centre droit : correction légère");
+    tester("01100", '1', '1', 56, 80, "ligne entre centre et centre gauche : correction légère");
+    tester("00110", '1', '1', 80, 56, "ligne entre centre et centre droit : correction légère");
     tester("11000", '1', '1', 0, 72, "ligne qui touche le capteur gauche : roue gauche arrêtée");
     tester("01000", '1', '1', 35, 72, "retour au capteur centre gauche : virage doux");
     tester("01001", '1', '1', 35, 72, "ligne voisine à droite : pas de virage vers elle");
     tester("10000", '1', '1', 0, 72, "ligne à gauche : roue gauche arrêtée");
     tester("01000", '1', '1', 35, 72, "retour vers le centre");
-    tester("11100", '1', '1', 50, 72, "ligne large à gauche avec le centre : correction légère");
-    tester("00100", '1', '1', 72, 72, "ligne recentrée");
+    tester("11100", '1', '1', 56, 80, "ligne large à gauche avec le centre : correction légère");
+    tester("00100", '1', '1', 80, 80, "ligne recentrée");
     tester("00010", '1', '1', 72, 35, "ligne au centre droit : virage doux à droite");
     tester("00001", '1', '1', 72, 0, "ligne à droite : roue droite arrêtée");
-    tester("00100", '1', '1', 72, 72, "ligne recentrée à droite");
-    tester("11111", '1', '1', 72, 72, "croisement tout noir : tout droit");
-    tester("00100", '1', '1', 72, 72, "retour au centre");
+    tester("00100", '1', '1', 80, 80, "ligne recentrée à droite");
+    tester("11111", '1', '1', 80, 80, "croisement tout noir : tout droit");
+    tester("00100", '1', '1', 80, 80, "retour au centre");
 
     -- Ligne voisine : capteur extérieur séparé du centre par un capteur blanc.
-    tester("10100", '1', '1', 72, 72, "ligne voisine sous le capteur gauche : ignorée");
-    tester("00101", '1', '1', 72, 72, "ligne voisine sous le capteur droit : ignorée");
-    tester("11100", '1', '1', 50, 72, "ligne large à gauche (pas une voisine) : correction");
+    tester("10100", '1', '1', 80, 80, "ligne voisine sous le capteur gauche : ignorée");
+    tester("00101", '1', '1', 80, 80, "ligne voisine sous le capteur droit : ignorée");
+    tester("11100", '1', '1', 56, 80, "ligne large à gauche (pas une voisine) : correction");
     attendre(FIN_SIM + 2);   -- oubli de la branche vue par le capteur gauche
 
     -- Perte de ligne dans un virage serré à gauche : pivot vers la gauche.
@@ -136,28 +136,28 @@ BEGIN
     tester("00000", '0', '1', 75, 75, "perte de ligne à gauche : pivot à gauche");
     attendre(FIN_SIM * 2);
     verifier(avance_g = '0' AND avance_d = '1', "virage serré pris pour une extrémité");
-    tester("00100", '1', '1', 72, 72, "ligne retrouvée");
+    tester("00100", '1', '1', 80, 80, "ligne retrouvée");
 
     -- Angle droit à gauche : la branche passe sous les capteurs de gauche
     -- (motif large classé « centré »), puis la ligne disparaît au centre.
-    tester("11110", '1', '1', 72, 72, "branche d'angle droit à gauche");
-    tester("00100", '1', '1', 72, 72, "fin de la ligne avant l'angle");
+    tester("11110", '1', '1', 80, 80, "branche d'angle droit à gauche");
+    tester("00100", '1', '1', 80, 80, "fin de la ligne avant l'angle");
     tester("00000", '0', '1', 75, 75, "angle droit à gauche : pivot à gauche");
     attendre(FIN_SIM * 2);
     verifier(avance_g = '0' AND avance_d = '1', "angle droit pris pour une extrémité");
-    tester("00100", '1', '1', 72, 72, "sortie de l'angle droit");
+    tester("00100", '1', '1', 80, 80, "sortie de l'angle droit");
     attendre(FIN_SIM + 2);   -- oubli de la branche
 
     -- Perte de ligne au centre : avance lente, puis demi-tour (pivot droit).
     tester("00000", '1', '1', 35, 35, "perte au centre : avance lente");
     attendre(FIN_SIM);
     verifier(avance_g = '1' AND avance_d = '0' AND vitesse_g = 75, "extrémité : pas de demi-tour");
-    tester("00100", '1', '1', 72, 72, "fin du demi-tour : suivi");
+    tester("00100", '1', '1', 80, 80, "fin du demi-tour : suivi");
 
     -- Trois autres extrémités : arrêt à la 4e (2 allers / retours).
     extremite;
     extremite;
-    verifier(vitesse_g = 72 AND vitesse_d = 72, "arrêt avant la 4e extrémité");
+    verifier(vitesse_g = 80 AND vitesse_d = 80, "arrêt avant la 4e extrémité");
     sol_noir <= "00000";
     attendre(FIN_SIM + 3);
     verifier(vitesse_g = 0 AND vitesse_d = 0, "pas d'arrêt à la 4e extrémité");
@@ -169,7 +169,7 @@ BEGIN
     actif <= '0';
     attendre(2);
     actif <= '1';
-    tester("00100", '1', '1', 72, 72, "nouveau parcours");
+    tester("00100", '1', '1', 80, 80, "nouveau parcours");
     batt_vide <= '1';
     attendre(2);
     verifier(vitesse_g = 0 AND vitesse_d = 0, "batterie vide : moteurs non arrêtés");

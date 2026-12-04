@@ -9,6 +9,12 @@
 -- Principe     : - BP1 est asynchrone de l'horloge : il passe par deux
 --                  bascules en série avant d'être utilisé (la première peut
 --                  être métastable, la seconde donne un niveau stable).
+--                - Filtre anti-parasite : BP1 doit rester enfoncé pendant
+--                  APPUI_CYCLES_G (10 ms) avant de déclencher le reset. Sans
+--                  ce filtre, une impulsion parasite de 20 ns sur le fil de
+--                  BP1 (courant des moteurs à pleine vitesse) remettait le
+--                  robot à zéro : plus aucun mode, robot arrêté. Un vrai
+--                  appui dure bien plus de 10 ms.
 --                - Un compteur est remis à 0 tant que BP1 est enfoncé, puis
 --                  compte jusqu'à RESET_CYCLES_G (50 000 x 20 ns = 1 ms).
 --                  Tant que le compte n'est pas atteint, rst_b vaut '0'.
@@ -22,13 +28,16 @@
 -- Sorties      : rst_b  : reset général actif à '0'.
 -- Génériques   : RESET_CYCLES_G : durée du reset en périodes de clk_in
 --                (50 000, soit 1 ms à 50 MHz).
+--                APPUI_CYCLES_G : durée minimale d'appui sur BP1
+--                (500 000, soit 10 ms à 50 MHz).
 --------------------------------------------------------------------------------
 LIBRARY IEEE;
 USE IEEE.STD_LOGIC_1164.ALL;
 
 ENTITY circuit_reset IS
   GENERIC (
-    RESET_CYCLES_G : NATURAL := 50_000   -- 1 ms à 50 MHz
+    RESET_CYCLES_G : NATURAL := 50_000;  -- 1 ms à 50 MHz
+    APPUI_CYCLES_G : NATURAL := 500_000  -- 10 ms d'appui minimum
   );
   PORT (
     clk_in : IN  STD_LOGIC;   -- horloge 50 MHz
@@ -43,6 +52,9 @@ ARCHITECTURE circuit_reset_arch OF circuit_reset IS
   -- bouton considéré relâché au démarrage.
   SIGNAL bp_meta : STD_LOGIC := '1';   -- 1re bascule (peut être métastable)
   SIGNAL bp_sync : STD_LOGIC := '1';   -- 2e bascule (niveau stable)
+
+  -- Durée de l'appui en cours sur BP1 (filtre anti-parasite).
+  SIGNAL duree_appui : NATURAL RANGE 0 TO APPUI_CYCLES_G := 0;
 
   -- Temps écoulé depuis le dernier appui ou la mise sous tension.
   SIGNAL compteur  : NATURAL RANGE 0 TO RESET_CYCLES_G := 0;
@@ -59,8 +71,15 @@ BEGIN
       bp_meta <= bp_in;
       bp_sync <= bp_meta;
 
-      IF bp_sync = '0' THEN
-        -- Bouton enfoncé : reset maintenu, décompte de 1 ms relancé.
+      -- Durée de l'appui : remise à 0 dès que BP1 est relâché.
+      IF bp_sync = '1' THEN
+        duree_appui <= 0;
+      ELSIF duree_appui < APPUI_CYCLES_G THEN
+        duree_appui <= duree_appui + 1;
+      END IF;
+
+      IF bp_sync = '0' AND duree_appui = APPUI_CYCLES_G THEN
+        -- Appui confirmé : reset maintenu, décompte de 1 ms relancé.
         compteur  <= 0;
         rst_b_reg <= '0';
       ELSIF compteur < RESET_CYCLES_G THEN

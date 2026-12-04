@@ -23,7 +23,12 @@
 --                  c'est la durée du recul du robot.
 --                - Adversaire : les capteurs infrarouges (sortie '0' si
 --                  obstacle) sont asynchrones ; ils passent par 2 bascules de
---                  synchronisation, puis sont combinés en un seul signal.
+--                  synchronisation et restent séparés (gauche, droit) pour
+--                  que le combat sache de quel côté tourner. Chaque côté est
+--                  maintenu à '1' ADV_MAINTIEN_CYCLES_G cycles après la
+--                  dernière détection : à distance, la sortie du capteur
+--                  décroche par instants, et sans ce maintien le robot
+--                  quitterait l'attaque et repartirait en recherche.
 --                Toutes les sorties sont des bascules.
 -- Entrées      : clk, rst_b      : horloge 500 kHz, reset asynchrone actif à '0'.
 --                ch_batterie     : mesure ADC de la batterie (voie 0).
@@ -32,10 +37,13 @@
 -- Sorties      : sol_noir      : '1' = noir ; bit 4 = gauche, 3 = centre
 --                                gauche, 2 = centre, 1 = centre droit, 0 = droit.
 --                bordure       : bord du Dohyo détecté (maintenu).
---                adversaire    : adversaire vu par au moins un capteur IR.
+--                adv_gauche    : adversaire vu par le capteur IR gauche.
+--                adv_droit     : adversaire vu par le capteur IR droit.
 --                code_batterie : code ADC de la batterie (0 à 4095).
 -- Génériques   : BORDURE_MAINTIEN_CYCLES_G : maintien de la bordure en
 --                cycles (150 000 = 300 ms à 500 kHz).
+--                ADV_MAINTIEN_CYCLES_G : maintien de la détection de
+--                l'adversaire en cycles (50 000 = 100 ms, CALIBRATION).
 --                SEUIL_NOIR_G, SEUIL_BLANC_G : seuils haut et bas du trigger
 --                de Schmitt en code ADC (2200 et 1900, à calibrer sur le
 --                robot : SEUIL_NOIR_G sous le code du noir le plus clair,
@@ -48,6 +56,7 @@ USE IEEE.NUMERIC_STD.ALL;
 ENTITY detection_capteurs IS
   GENERIC (
     BORDURE_MAINTIEN_CYCLES_G : NATURAL := 150_000;   -- 300 ms à 500 kHz
+    ADV_MAINTIEN_CYCLES_G     : NATURAL := 50_000;    -- 100 ms à 500 kHz
     -- Trigger de Schmitt (CALIBRATION) : deux seuils autour de l'ancien
     -- seuil unique 2048, écart de 300 codes (environ 0,24 V). Réglé sur la
     -- piste : 400 codes supprimaient les à-coups mais retardaient les
@@ -69,7 +78,8 @@ ENTITY detection_capteurs IS
     ir_droit_b          : IN  STD_LOGIC;                       -- obstacle à droite si '0'
     sol_noir            : OUT STD_LOGIC_VECTOR(4 DOWNTO 0);    -- '1' = noir sous le capteur
     bordure             : OUT STD_LOGIC;                       -- bord du Dohyo détecté
-    adversaire          : OUT STD_LOGIC;                       -- adversaire vu
+    adv_gauche          : OUT STD_LOGIC;                       -- adversaire vu à gauche
+    adv_droit           : OUT STD_LOGIC;                       -- adversaire vu à droite
     code_batterie       : OUT UNSIGNED(11 DOWNTO 0)            -- tension batterie (code ADC)
   );
 END ENTITY detection_capteurs;
@@ -92,7 +102,14 @@ ARCHITECTURE detection_capteurs_arch OF detection_capteurs IS
   -- Synchronisation des capteurs IR (1re bascule, niveau brut).
   SIGNAL ir_gauche_sync_b : STD_LOGIC;
   SIGNAL ir_droit_sync_b  : STD_LOGIC;
-  SIGNAL adversaire_reg   : STD_LOGIC;
+  SIGNAL adv_gauche_reg   : STD_LOGIC;
+  SIGNAL adv_droit_reg    : STD_LOGIC;
+  -- 2e bascule de synchronisation (niveau synchronisé, '0' = obstacle).
+  SIGNAL ir_gauche_sync2_b : STD_LOGIC;
+  SIGNAL ir_droit_sync2_b  : STD_LOGIC;
+  -- Cycles de maintien restants de chaque côté.
+  SIGNAL maintien_g : NATURAL RANGE 0 TO ADV_MAINTIEN_CYCLES_G;
+  SIGNAL maintien_d : NATURAL RANGE 0 TO ADV_MAINTIEN_CYCLES_G;
 
 BEGIN
 
@@ -157,27 +174,56 @@ BEGIN
   END PROCESS traitement_sol;
 
   ------------------------------------------------------------------------------
-  -- Capteurs d'obstacle : 2 bascules de synchronisation (anti-métastabilité).
+  -- Capteurs d'obstacle : 2 bascules de synchronisation (anti-métastabilité),
+  -- puis maintien de la détection de chaque côté.
   ------------------------------------------------------------------------------
   synchronisation_ir : PROCESS (clk, rst_b)
   BEGIN
     IF rst_b = '0' THEN
-      ir_gauche_sync_b <= '1';
-      ir_droit_sync_b  <= '1';
-      adversaire_reg   <= '0';
+      ir_gauche_sync_b  <= '1';
+      ir_droit_sync_b   <= '1';
+      ir_gauche_sync2_b <= '1';
+      ir_droit_sync2_b  <= '1';
+      adv_gauche_reg    <= '0';
+      adv_droit_reg     <= '0';
+      maintien_g        <= 0;
+      maintien_d        <= 0;
     ELSIF RISING_EDGE(clk) THEN
       -- 1re bascule : échantillonne les signaux asynchrones.
-      ir_gauche_sync_b <= ir_gauche_b;
-      ir_droit_sync_b  <= ir_droit_b;
-      -- 2e bascule : adversaire vu si l'un des deux capteurs est à '0'.
-      adversaire_reg   <= NOT ir_gauche_sync_b OR NOT ir_droit_sync_b;
+      ir_gauche_sync_b  <= ir_gauche_b;
+      ir_droit_sync_b   <= ir_droit_b;
+      -- 2e bascule : niveau stable, utilisable par la logique.
+      ir_gauche_sync2_b <= ir_gauche_sync_b;
+      ir_droit_sync2_b  <= ir_droit_sync_b;
+
+      -- Côté gauche : '1' dès que le capteur voit l'obstacle, et encore
+      -- ADV_MAINTIEN_CYCLES_G cycles après qu'il l'a perdu.
+      IF ir_gauche_sync2_b = '0' THEN
+        adv_gauche_reg <= '1';
+        maintien_g     <= ADV_MAINTIEN_CYCLES_G;
+      ELSIF maintien_g /= 0 THEN
+        maintien_g     <= maintien_g - 1;
+      ELSE
+        adv_gauche_reg <= '0';
+      END IF;
+
+      -- Côté droit : même principe.
+      IF ir_droit_sync2_b = '0' THEN
+        adv_droit_reg <= '1';
+        maintien_d    <= ADV_MAINTIEN_CYCLES_G;
+      ELSIF maintien_d /= 0 THEN
+        maintien_d    <= maintien_d - 1;
+      ELSE
+        adv_droit_reg <= '0';
+      END IF;
     END IF;
   END PROCESS synchronisation_ir;
 
   -- Sorties : directement les bascules.
   sol_noir      <= sol_noir_reg;
   bordure       <= bordure_reg;
-  adversaire    <= adversaire_reg;
+  adv_gauche    <= adv_gauche_reg;
+  adv_droit     <= adv_droit_reg;
   code_batterie <= batterie_reg;
 
 END ARCHITECTURE detection_capteurs_arch;

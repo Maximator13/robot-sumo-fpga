@@ -23,6 +23,7 @@ END ENTITY tb_circuit_reset;
 ARCHITECTURE tb_circuit_reset_arch OF tb_circuit_reset IS
 
   CONSTANT DUREE_SIM : NATURAL := 100;   -- durée du reset en simulation (2 µs)
+  CONSTANT APPUI_SIM : NATURAL := 20;    -- appui minimum en simulation (400 ns)
 
   SIGNAL clk_50     : STD_LOGIC := '0';
   SIGNAL bp1_b      : STD_LOGIC := '1';
@@ -34,7 +35,7 @@ BEGIN
 
   -- Exemplaire à durée réduite, et exemplaire à la valeur réelle (1 ms).
   u_reset : ENTITY WORK.circuit_reset
-    GENERIC MAP (RESET_CYCLES_G => DUREE_SIM)
+    GENERIC MAP (RESET_CYCLES_G => DUREE_SIM, APPUI_CYCLES_G => APPUI_SIM)
     PORT MAP (clk_in => clk_50, bp_in => bp1_b, rst_b => rst_b);
 
   u_reset_reel : ENTITY WORK.circuit_reset
@@ -70,9 +71,17 @@ BEGIN
     WAIT FOR 1.5 us;
     verifier(rst_b = '1', "reset toujours actif après la durée prévue");
 
+    -- Parasite de 100 ns sur BP1 (plus court que l'appui minimum) : pas
+    -- de reset.
+    bp1_b <= '0';
+    WAIT FOR 100 ns;
+    bp1_b <= '1';
+    WAIT FOR 1 us;
+    verifier(rst_b = '1', "un parasite de 100 ns sur BP1 déclenche le reset");
+
     -- Appui sur BP1 : reset actif tant que le bouton est enfoncé.
     bp1_b <= '0';
-    WAIT FOR 200 ns;
+    WAIT FOR 600 ns;
     verifier(rst_b = '0', "l'appui sur BP1 ne déclenche pas le reset");
     WAIT FOR 5 us;
     verifier(rst_b = '0', "reset relâché alors que BP1 est encore enfoncé");
